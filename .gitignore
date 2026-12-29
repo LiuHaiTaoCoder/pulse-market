@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.sqlite*
+*.duckdb*
+*.parquet
+*.db
+*.db-*
+*.log
+__pycache__/
+.venv*/
+node_modules/
+test-results/
+*.zip
