@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { CalendarDays, ScanLine, Download, BookOpenCheck, ChartNoAxesCombined } from 'lucide-react'
-import { rankStocks, type RankingResult } from './ranking'
+import { rankStocks, type RankingResult, type RankingRow } from './ranking'
 import { strongest } from './insights'
 import { type Flash, COLOR, CHANGE, pct, fmt } from './market'
 import type { Stock } from './types'
@@ -84,6 +84,18 @@ export function Reports(props: Props) {
     </div>
   )
 }
+function rankLabel(row: RankingRow, count: number): string {
+  if (row.position === null) return t('rankingHelp.unranked')
+  return t('guide.rankSmall', { i: row.position, n: count })
+}
+
+function rankingDetail(row: RankingRow, novice: boolean): string {
+  if (row.position === null) return '—'
+  if (!novice) return fmt(row.score)
+  const driver = strongest(row)
+  return Math.abs(driver.delta) > 1e-8 ? t('guide.factor.' + driver.effect) : '—'
+}
+
 function Ranking({ stocks, choose, ranking, novice }: ReportProps) {
   const { validation: v, model, trainingSamples, rows } = ranking
   const stats = [
@@ -127,7 +139,8 @@ function Ranking({ stocks, choose, ranking, novice }: ReportProps) {
           <small>{t('rank.train', { n: trainingSamples })}</small>
         </div>
         <p className="hint">
-          {t(novice ? 'guide.modelAnswer' : 'rank.direction')} {t('rank.explain')}
+          {rows.length === 1 ? t('rankingHelp.single') : t(novice ? 'guide.modelAnswer' : 'rank.direction')}{' '}
+          {t('rank.explain')} {rows.length > 1 && t('rankingHelp.selection')}
         </p>
         <div className="table-wrap">
           <table>
@@ -150,7 +163,9 @@ function Ranking({ stocks, choose, ranking, novice }: ReportProps) {
               {rows.map((r, i) => (
                 <tr key={r.code}>
                   <td>
-                    <span className={i < 3 ? 'rank-pill top' : 'rank-pill'}>{i + 1}</span>
+                    <span className={i < 3 && r.position !== null ? 'rank-pill top' : 'rank-pill'}>
+                      {r.position ?? '—'}
+                    </span>
                   </td>
                   <td>
                     <button className="stock-link" onClick={() => choose(r.code)}>
@@ -159,13 +174,7 @@ function Ranking({ stocks, choose, ranking, novice }: ReportProps) {
                     </button>
                   </td>
                   <td>
-                    <b className="blue">
-                      {novice
-                        ? Math.abs(strongest(r).delta) > 1e-8
-                          ? t('guide.factor.' + strongest(r).effect)
-                          : '—'
-                        : fmt(r.score)}
-                    </b>
+                    <b className="blue">{rankingDetail(r, novice)}</b>
                   </td>
                   <td className={COLOR(r.momentum)}>{pct(r.momentum)}</td>
                   <td>{fmt(r.volumeRatio)}</td>
@@ -219,30 +228,31 @@ function Review({ stocks, news, choose, ranking, date, previous, demo, novice }:
     .slice(0, 3)
     .map((r) => ({ ...r, move: moves.find((m) => m.stock.code === r.code)?.move }))
   const next = ranking.rows.slice(0, 3)
-  const results = t('review.results', {
-    count: past.filter((r) => r.move !== undefined).length,
+  const results = t('rankingHelp.results', {
+    n: past.filter((r) => r.move !== undefined).length,
     hits: past.filter((r) => (r.move ?? 0) > 0).length,
   })
+  const method = t('rankingHelp.recomputed') + t('rankingHelp.selection')
   const headlines = news.filter((n) => n.time.startsWith(date) && n.major)
   const file = [
     date + ' ' + t('review.title') + ' · ' + t(demo ? 'demo' : 'live'),
     summary,
     results,
+    method,
     '',
     t('review.prev'),
-    ...past.map((r) => name(r.code) + ' ' + r.code + ' ' + (r.move === undefined ? '—' : pct(r.move))),
+    ...past.map((r) =>
+      [name(r.code), r.code, rankLabel(r, prior.rows.length), r.move === undefined ? '—' : pct(r.move)].join(
+        ' ',
+      ),
+    ),
     '',
     t('review.next'),
-    ...next.map(
-      (r, i) =>
-        name(r.code) +
-        ' ' +
-        r.code +
-        ' ' +
-        (novice
-          ? t('guide.rankSmall', { i: i + 1, n: ranking.rows.length })
-          : t('rank.score') + ' ' + fmt(r.score)),
-    ),
+    ...next.map((r) => {
+      const place = rankLabel(r, ranking.rows.length)
+      const score = novice || r.position === null ? '' : ' ' + t('rank.score') + ' ' + fmt(r.score)
+      return [name(r.code), r.code, place + score].join(' ')
+    }),
     '',
     t('review.disclaimer'),
   ].join('\n')
@@ -271,6 +281,8 @@ function Review({ stocks, news, choose, ranking, date, previous, demo, novice }:
         </div>
         <p className="hint">
           {summary} {results}
+          <br />
+          {method}
         </p>
       </section>
       <div className="two-reports">
@@ -284,7 +296,9 @@ function Review({ stocks, news, choose, ranking, date, previous, demo, novice }:
               const move = past[i]?.move
               return (
                 <button className="pick" key={r.code} onClick={() => choose(r.code)}>
-                  <span className="rank-pill top">{i + 1}</span>
+                  <span className={r.position === null ? 'rank-pill' : 'rank-pill top'}>
+                    {r.position ?? '—'}
+                  </span>
                   <b>{name(r.code)}</b>
                   <small>{r.code}</small>
                   {key === 'prev' ? (
@@ -293,12 +307,7 @@ function Review({ stocks, news, choose, ranking, date, previous, demo, novice }:
                     </b>
                   ) : (
                     <b className="blue">
-                      {novice
-                        ? t('guide.rankSmall', {
-                            i: ranking.rows.findIndex((row) => row.score === r.score) + 1,
-                            n: ranking.rows.length,
-                          })
-                        : fmt(r.score)}
+                      {novice || r.position === null ? rankLabel(r, ranking.rows.length) : fmt(r.score)}
                     </b>
                   )}
                 </button>

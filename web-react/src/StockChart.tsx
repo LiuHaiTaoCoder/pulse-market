@@ -361,7 +361,7 @@ export function StockChart({ stock, demo, starred, toggle, now, beginner = false
             ] as const
           ).map(([key, val]) => (
             <span key={key}>
-              {t(key === 'open' && !toggle ? 'chart.historicalOpen' : 'chart.' + key)}
+              {t(key === 'open' && (!toggle || !stock.quote) ? 'chart.historicalOpen' : 'chart.' + key)}
               <b className={key === 'volume' ? '' : COLOR(val - q.prevClose)}>
                 {key === 'volume' ? formatVolume(val) : fmt(val)}
               </b>

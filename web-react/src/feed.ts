@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { makeDemo } from './demo'
+import { nextSnapshotCheck } from './market'
 import type { Market } from './types'
 
 z.config({ jitless: true })
@@ -80,6 +81,28 @@ export function useFeed(): Feed & { refresh: () => void; advance: () => void; da
   })
   const [serial, reload] = useState(0)
   const [feed, set] = useState<Feed>({ market: null, loading: true, failure: '', requestId: '', now: 0 })
+  // Expire quotes independently of network responses and suspended background timers.
+  useEffect(() => {
+    if (feed.market?.mode !== 'live' || feed.failure) return
+    const sync = () => {
+      const now = Date.now()
+      set((previous) =>
+        previous.market === feed.market && previous.now !== now ? { ...previous, now } : previous,
+      )
+    }
+    const deadline = nextSnapshotCheck(feed.market.stocks, feed.now)
+    const timer =
+      deadline === undefined ? undefined : window.setTimeout(sync, Math.max(0, deadline - Date.now()))
+    window.addEventListener('pageshow', sync)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pageshow', sync)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [feed.market, feed.failure, feed.now])
   useEffect(() => {
     let disposed = false,
       timer = 0,

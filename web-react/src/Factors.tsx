@@ -8,20 +8,10 @@ import {
   AudioLines,
   ChartSpline,
 } from 'lucide-react'
+import { monitorRow, type MonitorRow } from './monitor'
 import { Modal } from './Modal'
 import { t } from './i18n'
-import {
-  factors,
-  COLOR,
-  fmt,
-  DEFAULTS,
-  KEYS,
-  latest,
-  pct,
-  signals,
-  snapshotFresh,
-  type Thresholds,
-} from './market'
+import { COLOR, fmt, DEFAULTS, KEYS, pct, type Thresholds } from './market'
 import type { Stock } from './types'
 
 type Key = keyof Thresholds
@@ -37,14 +27,13 @@ interface Props {
 }
 
 export function FactorSummary({ stock, thresholds, now, more }: { stock: Stock; more: () => void } & Props) {
-  const values = factors(stock),
-    alerts = signals(stock, thresholds, now)
+  const { values, hits: alerts, active, quote } = monitorRow(stock, thresholds, now)
   return (
     <section className="panel factor-summary">
       <div className="panel-head">
         <h2>
           <Activity size={19} className="blue" />
-          {t('factor.title')}
+          {active ? t('factor.title') : t('monitor.close', { date: quote.time })}
         </h2>
         <button className="link" onClick={more}>
           {t('factor.more')}
@@ -62,10 +51,15 @@ export function FactorSummary({ stock, thresholds, now, more }: { stock: Stock; 
                 {t('factor.' + k)}
                 {hit && <i aria-label={t('factor.tag')} title={t('factor.tag')} />}
               </span>
-              <b className={k === 'bias' || k === 'rise' ? COLOR(values[k]) : ''}>{format(k, values[k])}</b>
+              <b className={k === 'bias' || k === 'rise' ? COLOR(values[k]) : ''}>
+                {active ? format(k, values[k]) : '—'}
+              </b>
               <div className="track">
                 <div
-                  style={{ width: Math.min(100, (Math.abs(values[k] || 0) / thresholds[k]) * 100) + '%' }}
+                  style={{
+                    width:
+                      (active ? Math.min(100, (Math.abs(values[k] || 0) / thresholds[k]) * 100) : 0) + '%',
+                  }}
                 />
               </div>
               <small>{t('factor.threshold', { n: fmt(thresholds[k]) + (k === 'ratio' ? '' : '%') })}</small>
@@ -78,22 +72,43 @@ export function FactorSummary({ stock, thresholds, now, more }: { stock: Stock; 
 }
 interface TableProps extends Props {
   stocks: Stock[]
+  novice: boolean
+  only: boolean
+  filter: (only: boolean) => void
   choose: (code: string) => void
   settings: () => void
 }
-export function FactorTable({ stocks, thresholds, now, choose, settings }: TableProps) {
-  const [only, filter] = useState(false)
-  const rows = stocks
-    .map((stock) => ({ stock, values: factors(stock), hits: signals(stock, thresholds, now) }))
-    .sort((a, b) => b.hits.length - a.hits.length)
-  const visible = rows.filter((r) => !only || r.hits.length > 0)
+
+function ReasonList({ row }: { row: MonitorRow }) {
+  if (!row.active) return <span>{t('monitor.last', { date: row.quote.time })}</span>
   return (
-    <section className="panel report">
+    <>
+      {row.reasons.map(({ key, label, text }) => (
+        <p key={key}>
+          <b>{label}</b>
+          {text}
+        </p>
+      ))}
+      {row.partial && <span>{t('monitor.partialMetrics')}</span>}
+      {!row.partial && !row.hits.length && <span>{t('monitor.quiet')}</span>}
+    </>
+  )
+}
+
+export function FactorTable({ stocks, thresholds, now, choose, settings, only, filter, novice }: TableProps) {
+  const rows = stocks
+    .map((stock) => monitorRow(stock, thresholds, now))
+    .sort((a, b) => b.hits.length - a.hits.length || Number(b.active) - Number(a.active))
+  const triggered = rows.filter((r) => r.hits.length)
+  const visible = only ? triggered : rows
+  const active = rows.filter((row) => row.active).length
+  return (
+    <section className="panel report monitor-panel">
       <div className="panel-head">
         <h2>
           <Activity className="blue" />
           {t('factor.monitor')}
-          <small>{t('factor.count', { n: rows.filter((r) => r.hits.length).length })}</small>
+          <small>{t('factor.count', { n: triggered.length })}</small>
         </h2>
         <div className="actions">
           <label>
@@ -106,56 +121,74 @@ export function FactorTable({ stocks, thresholds, now, choose, settings }: Table
           </button>
         </div>
       </div>
-      <p className="hint">{t('factor.tip')}</p>
+      <p className="hint monitor-hint">
+        <b>{t('monitor.count', { active, total: rows.length })}</b>
+        {t(novice ? 'monitor.tip' : 'factor.tip')}
+      </p>
       <div className="table-wrap">
-        <table>
+        <table className={novice ? 'monitor-simple' : 'monitor-numeric'}>
           <thead>
             <tr>
               <th>{t('list.stock')}</th>
-              <th>{t('factor.price')}</th>
-              {KEYS.map((k) => (
-                <th key={k}>
-                  {t('factor.' + k)}
-                  <small>
-                    {' '}
-                    ≥ {thresholds[k]}
-                    {k === 'ratio' ? '' : '%'}
-                  </small>
-                </th>
-              ))}
+              <th>{t('monitor.latest')}</th>
+              {novice ? (
+                <th className="monitor-reasons">{t('monitor.reason')}</th>
+              ) : (
+                KEYS.map((k) => (
+                  <th key={k}>
+                    {t('factor.' + k)}
+                    <small>
+                      {' '}
+                      ≥ {thresholds[k]}
+                      {k === 'ratio' ? '' : '%'}
+                    </small>
+                  </th>
+                ))
+              )}
               <th>{t('factor.status')}</th>
             </tr>
           </thead>
           <tbody>
-            {visible.map(({ stock, values, hits }) => (
-              <tr key={stock.code}>
+            {visible.map((row) => (
+              <tr key={row.stock.code}>
                 <td>
-                  <button className="stock-link" onClick={() => choose(stock.code)}>
-                    {stock.name}
-                    <small>{stock.code}</small>
+                  <button className="stock-link" onClick={() => choose(row.stock.code)}>
+                    {row.stock.name}
+                    <small>{row.stock.code}</small>
                   </button>
                 </td>
-                <td>{fmt(latest(stock).close)}</td>
-                {KEYS.map((k) => (
-                  <td key={k}>
-                    <span className={hits.includes(k) ? 'trigger' : ''}>{format(k, values[k])}</span>
+                <td className="monitor-price">
+                  <b>{fmt(row.quote.close)}</b>
+                  <small className={row.active ? '' : 'close-stamp'} title={row.quote.time}>
+                    {row.active ? row.quote.time.slice(11) : t('monitor.close', { date: row.quote.time })}
+                  </small>
+                </td>
+                {novice ? (
+                  <td className="monitor-reasons">
+                    <ReasonList row={row} />
                   </td>
-                ))}
+                ) : (
+                  KEYS.map((k) => (
+                    <td key={k}>
+                      <span className={row.hits.includes(k) ? 'trigger' : ''}>
+                        {row.active ? format(k, row.values[k]) : '—'}
+                      </span>
+                    </td>
+                  ))
+                )}
                 <td>
-                  <span className={'badge ' + (hits.length ? 'major' : 'ordinary')}>
-                    {!snapshotFresh(stock, now)
-                      ? t('factor.unavailable')
-                      : hits.length
-                        ? t('factor.hit', { n: hits.length })
-                        : t('factor.normal')}
-                  </span>
+                  <span className={'badge ' + (row.hits.length ? 'major' : 'ordinary')}>{row.status}</span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {!visible.length && <p className="hint">{t('factor.empty')}</p>}
+      {!visible.length && (
+        <p className="hint" role="status">
+          {t(active ? 'factor.empty' : 'monitor.noWatch')}
+        </p>
+      )}
     </section>
   )
 }

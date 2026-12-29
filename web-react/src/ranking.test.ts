@@ -41,7 +41,7 @@ describe('close-to-close ranking', () => {
     expect(result.model).toBe('fallback')
     expect(result.rows).toHaveLength(1)
     const row = result.rows[0]!
-    expect(row).toMatchObject({ code: 'eligible', score: 50 })
+    expect(row).toMatchObject({ code: 'eligible', score: 50, position: null })
     expect(row.momentum).toBeCloseTo(100 * (29 / 24 - 1))
     expect(row.trend).toBeCloseTo(100 * (29 / 19.5 - 1))
     expect(row.volumeRatio).toBeCloseTo(1190 / 1160)
@@ -56,6 +56,23 @@ describe('close-to-close ranking', () => {
       ['C', 50],
     ])
     expect(result.validation).toMatchObject({ days: 20, samples: 60, hits: 0, baseRate: 0 })
+    expect(result.rows.map((row) => row.position)).toEqual([1, 1, 1])
+  })
+
+  it('keeps competition ranks across the three-candidate cut and breaks ties by code', () => {
+    const { rows } = rankStocks([
+      stock('A', 20, (i) => 10 + i),
+      ...['D', 'C', 'B'].map((code) => stock(code, 20, () => 50)),
+      stock('E', 20, (i) => 50 - i),
+    ])
+    expect(rows.map(({ code, position }) => [code, position])).toEqual([
+      ['A', 1],
+      ['B', 2],
+      ['C', 2],
+      ['D', 2],
+      ['E', 5],
+    ])
+    expect(rows.slice(0, 3).map((row) => row.code)).toEqual(['A', 'B', 'C'])
   })
 
   it('learns opposite synthetic trends and limits the training window', () => {

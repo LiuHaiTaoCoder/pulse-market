@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createInterface } from 'node:readline'
@@ -42,11 +42,10 @@ try {
   const desk = await setup(1440, 900)
   const button = (page, name) => page.getByRole('button', { name, exact: true })
   const click = async (name) => button(desk, name).click()
-  async function shot(page, filename) {
-    await page.evaluate(async () => {
-      await document.fonts.ready
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-    })
+  async function shot(page, filename, frozen = false) {
+    await page.evaluate(() => document.fonts.ready.then(() => true))
+    if (frozen) await page.clock.runFor(35)
+    else await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       'Layout overflow on ' + filename,
@@ -58,6 +57,12 @@ try {
   await desk.locator('.hub-list').waitFor()
   assert.equal(await desk.locator('.hub-rows .home-row').count(), 16)
   await shot(desk, 'home')
+  await desk.locator('.alert-link').click()
+  await desk.locator('.monitor-simple').waitFor()
+  assert.ok(await desk.getByLabel('仅看触发').isChecked())
+  assert.ok((await desk.locator('.monitor-reasons p').count()) > 0)
+  await shot(desk, 'alerts')
+  await click('看盘首页')
   await click('开始练习')
   await click('不一定')
   await desk.getByText('答对了').waitFor()
@@ -146,6 +151,10 @@ try {
   const file = await download
   assert.match(file.suggestedFilename(), /^pulse-review-.*\.txt$/)
   assert.equal(await file.failure(), null)
+  const reportText = await readFile(await file.path(), 'utf8')
+  assert.match(reportText, /上日候选按当前股票池和现有日线重新计算/)
+  assert.match(reportText, /同分并列/)
+  await desk.getByText(/上日候选按当前股票池和现有日线重新计算/).waitFor()
   await shot(desk, 'review')
   await click('快讯中心')
   await click('利空')
@@ -301,6 +310,131 @@ try {
   await live.locator('.mode').getByText('历史日线').waitFor()
   await button(live, '模拟投资').click()
   assert.ok(await button(live, '确认模拟买入').isDisabled())
+  // Freeze time so a slow poll cannot conceal the exact expiry boundary.
+  const timed = await setup(1180, 820)
+  const moment = new Date('2026-02-10T10:00:00+08:00')
+  await timed.clock.install({ time: new Date(moment.valueOf() - 1000) })
+  await timed.clock.pauseAt(moment)
+  const liveRow = (code, name, clock) => ({
+    code,
+    name,
+    sector: 'synthetic',
+    bars: [{ date: '2026-02-09', ...candle, close: 19 }],
+    quote: { ...candle, time: mockDay + ' ' + clock, prevClose: 20 },
+  })
+  const a = liveRow('SIM-A', '合成甲', '10:00:00')
+  const b = liveRow('SIM-B', '合成乙', '09:57:01')
+  let snapshot = [a, b]
+  let polls = 0
+  await timed.route('**/api/v1/markets', (route) => {
+    polls++
+    return route.fulfill({
+      json: { code: 0, requestId: 'e'.repeat(32), data: { mode: 'live', news: [], stocks: snapshot } },
+    })
+  })
+  await timed.goto(url)
+  const watch = timed.locator('.hub-rows .home-row')
+  await watch.nth(1).waitFor()
+  await timed.clock.fastForward(1000)
+  assert.equal(await timed.locator('.close-stamp').count(), 0)
+  await timed.clock.fastForward(10)
+  await watch.nth(1).getByText('2026-02-09 收盘').waitFor()
+  assert.equal(polls, 1)
+  assert.equal(await watch.nth(1).locator(':scope > b').nth(1).textContent(), '—')
+  await timed.setViewportSize({ width: 390, height: 840 })
+  assert.ok(await watch.nth(1).locator('.close-stamp').isVisible())
+  await shot(timed, 'partial-mobile', true)
+  await timed.locator('.alert-link').click()
+  await timed.locator('.monitor-simple').waitFor()
+  assert.equal(await timed.locator('.monitor-simple tbody tr').count(), 1)
+  assert.equal(await timed.getByLabel('仅看触发').isChecked(), true)
+  await timed.getByText(/比昨日收盘上涨 5.00%/).waitFor()
+  await timed.getByLabel('仅看触发').uncheck()
+  await timed.getByText(/仅有 2026-02-09 的收盘数据/).waitFor()
+  await shot(timed, 'monitor-mobile', true)
+  await timed.setViewportSize({ width: 1280, height: 850 })
+  await button(timed, '个股研究').click()
+  await timed.getByLabel('选择股票').selectOption('SIM-B')
+  await timed.locator('.study-questions summary').first().click()
+  await timed.getByText(/缺少上一日收盘价/).waitFor()
+  await button(timed, '模拟投资').click()
+  const choice = timed.getByLabel('选择模拟股票')
+  const submit = button(timed, '确认模拟买入')
+  const liveB = liveRow('SIM-B', '合成乙', '10:00:01')
+  snapshot = [a, liveB]
+  await button(timed, '刷新行情').click()
+  await timed.locator('button[type=submit]:enabled').waitFor()
+  assert.equal(await choice.inputValue(), 'SIM-B')
+  await timed.locator('[name=reason]').fill('仅观察合成乙')
+  snapshot = [a]
+  await button(timed, '刷新行情').click()
+  await timed.getByText(/SIM-B 暂时没有数据，模拟订单已暂停/).waitFor()
+  assert.equal(await choice.inputValue(), 'SIM-B')
+  assert.ok(await submit.isDisabled())
+  assert.equal(await timed.locator('.paper-log article').count(), 0)
+  await shot(timed, 'missing-order', true)
+  snapshot = [liveB, a]
+  await button(timed, '刷新行情').click()
+  await timed.locator('button[type=submit]:enabled').waitFor()
+  assert.equal(await choice.inputValue(), 'SIM-B')
+  assert.equal(await timed.locator('[name=reason]').inputValue(), '仅观察合成乙')
+  await button(timed, '个股研究').click()
+  await timed.getByRole('heading', { name: '合成乙' }).waitFor()
+  snapshot = [a]
+  await button(timed, '刷新行情').click()
+  await timed.locator('.missing-stock').waitFor()
+  assert.equal(await timed.getByRole('heading', { name: '合成甲' }).count(), 0)
+  await timed.getByLabel('选择股票').selectOption('SIM-A')
+  await timed.getByRole('heading', { name: '合成甲' }).waitFor()
+  await timed.clock.setSystemTime(new Date(moment.valueOf() + 181000))
+  await timed.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await timed.locator('.mode').getByText('历史日线').waitFor()
+  await button(timed, '模拟投资').click()
+  assert.ok(await submit.isDisabled())
+  // Prepare two holdings, then remove the intended sell target from a partial response.
+  const dayTwo = new Date('2026-02-11T10:00:00+08:00')
+  await timed.clock.setSystemTime(dayTwo)
+  const pairForDay = (day) => [a, b].map((s) => ({ ...s, quote: { ...s.quote, time: day + ' 10:00:00' } }))
+  snapshot = pairForDay('2026-02-11')
+  await button(timed, '刷新行情').click()
+  await timed.locator('button[type=submit]:enabled').waitFor()
+  for (const code of ['SIM-A', 'SIM-B']) {
+    await choice.selectOption(code)
+    for (const [name, value] of Object.entries({
+      reason: '练习' + code,
+      invalid: '模拟条件',
+      days: '3',
+      risk: '20',
+    })) {
+      await timed.locator('[name="' + name + '"]').fill(value)
+    }
+    await submit.click()
+    await timed
+      .locator('.paper-log')
+      .getByText('练习' + code, { exact: false })
+      .waitFor()
+  }
+  await timed.clock.setSystemTime(new Date('2026-02-12T10:00:00+08:00'))
+  snapshot = pairForDay('2026-02-12')
+  await button(timed, '刷新行情').click()
+  await button(timed.locator('.paper-form .study-tabs'), '模拟卖出').click()
+  await timed.getByText(/可卖 100 股/).waitFor()
+  const sell = button(timed, '确认模拟卖出')
+  assert.ok(await sell.isEnabled())
+  snapshot = snapshot.slice(0, 1)
+  await button(timed, '刷新行情').click()
+  await timed.getByText(/SIM-B 暂时没有数据，模拟订单已暂停/).waitFor()
+  assert.equal(await choice.inputValue(), 'SIM-B')
+  assert.ok(await sell.isDisabled())
+  assert.equal(await timed.locator('.paper-log article').count(), 2)
+  await choice.selectOption('SIM-A')
+  assert.ok(await sell.isEnabled())
+  await sell.click()
+  await timed
+    .locator('.paper-message')
+    .getByText(/卖出 合成甲/)
+    .waitFor()
+  await timed.context().close()
   const local = await setup(1200, 800)
   await local.context().setOffline(true)
   await local.goto(new URL('./dist/demo.html', import.meta.url).href)

@@ -468,16 +468,6 @@
   color: #ab5605;
 }
 
-.watch-note.largeMove {
-  background: #f4eeff;
-  color: #7446cc;
-}
-
-.watch-note.above {
-  color: #395fc4;
-  background: #edf2ff;
-}
-
 .hub .news .panel-head {
   min-height: 64px;
 }

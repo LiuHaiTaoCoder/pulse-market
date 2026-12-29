@@ -10,6 +10,7 @@ interface Factors {
 export interface RankingRow extends Factors {
   code: string
   score: number
+  position: number | null
   effects: Factors
 }
 
@@ -171,7 +172,12 @@ function sortDay(day: Observation[], weights: Weights): Observation[] {
   )
 }
 
-// Midranks keep identical signals tied. A one-stock pool cannot show relative strength.
+// Keep the midpoint score for tied signals, but show their shared first position.
+function groupRank(start: number, end: number, count: number): Pick<RankingRow, 'score' | 'position'> {
+  if (count === 1) return { score: 50, position: null }
+  return { score: 100 * (1 - (start + end) / (2 * (count - 1))), position: start + 1 }
+}
+
 function relativeScores(day: Observation[], weights: Weights): RankingRow[] {
   const sorted = sortDay(day, weights)
   const means = weights.map((_, i) => day.reduce((sum, row) => sum + row.features[i]! / day.length, 0))
@@ -181,13 +187,13 @@ function relativeScores(day: Observation[], weights: Weights): RankingRow[] {
     const value = dot(weights, sorted[start]!.features)
     let end = start
     while (end + 1 < sorted.length && dot(weights, sorted[end + 1]!.features) === value) end++
-    const score = sorted.length === 1 ? 50 : 100 * (1 - (start + end) / (2 * (sorted.length - 1)))
+    const rank = groupRank(start, end, sorted.length)
     for (let i = start; i <= end; i++) {
       const { code, factors, features } = sorted[i]!
       const effect = (j: number) => weights[j]! * (features[j]! - means[j]!)
       rows.push({
         code,
-        score,
+        ...rank,
         ...factors,
         effects: { momentum: effect(0), volumeRatio: effect(1), volatility: effect(2), trend: effect(3) },
       })

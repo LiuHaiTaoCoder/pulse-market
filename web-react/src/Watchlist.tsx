@@ -1,7 +1,7 @@
 import { useState, useId } from 'react'
 import { Search, Star, ArrowDownUp, ArrowUp, ArrowDown, X } from 'lucide-react'
 import type { Stock } from './types'
-import { COLOR, CHANGE, fmt, latest, pct } from './market'
+import { COLOR, CHANGE, fmt, latest, pct, compareWatchRows } from './market'
 import { t } from './i18n'
 
 export function Trend({ stock }: { stock: Stock }) {
@@ -60,7 +60,7 @@ export function Watchlist({ stocks, code, choose, stars }: Props) {
       const q = latest(s)
       return { s, price: q.close, move: CHANGE(q.close, q.prevClose) }
     })
-  if (sort) rows.sort((a, b) => sort * (a.move - b.move))
+  rows.sort((a, b) => compareWatchRows(a, b, sort))
   const Sort = sort === 0 ? ArrowDownUp : sort > 0 ? ArrowUp : ArrowDown
   return (
     <section className="panel watch">
@@ -95,7 +95,7 @@ export function Watchlist({ stocks, code, choose, stars }: Props) {
       <div className="list-label">
         <span>{t('list.stock')}</span>
         <button aria-label={t('list.sort')} onClick={() => order(sort === -1 ? 1 : sort === 1 ? 0 : -1)}>
-          {t('list.price')} / {t('list.move')}
+          {t('monitor.latest')} / {t('list.move')}
           <Sort size={12} />
         </button>
       </div>
@@ -111,7 +111,11 @@ export function Watchlist({ stocks, code, choose, stars }: Props) {
               <b>{s.name}</b>
               <small>{s.code}</small>
             </span>
-            <Trend stock={s} />
+            {s.quote ? (
+              <Trend stock={s} />
+            ) : (
+              <small className="close-stamp">{t('monitor.close', { date: s.bars.at(-1)!.date })}</small>
+            )}
             <span className={'price ' + COLOR(move)}>
               <b>{fmt(price)}</b>
               <small>{pct(move)}</small>

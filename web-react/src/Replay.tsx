@@ -13,6 +13,7 @@ import { t } from './i18n'
 import { COLOR, fmt, pct } from './market'
 import { checkPrediction, replayFrame, startingDate, type Prediction, type ReplayFrame } from './replay-model'
 import { StockChart } from './StockChart'
+import { MissingStock } from './MissingStock'
 import type { Stock } from './types'
 import './replay.css'
 
@@ -285,10 +286,12 @@ function Session({ stocks, stock, demo, choose, date, setDate }: SessionProps): 
 export function Replay({ stocks, initialCode, demo }: ReplayProps): ReactElement {
   const [selected, choose] = useState<string | null>(null)
   const available = stocks.filter((s) => s.bars.length > 0)
-  const stock = available.find((s) => s.code === (selected ?? initialCode)) ?? available[0]
+  const code = selected ?? initialCode
+  const stock = available.find((s) => s.code === code)
   // Keep the day fixed across symbol switches. Reset guesses and playback via the session key.
   const [day, setDay] = useState(() => (stock ? startingDate(stock.bars) : null))
-  if (!stock) return <div className="panel replay-note">{t('replay.noStock')}</div>
+  if (!available.length) return <div className="panel replay-note">{t('replay.noStock')}</div>
+  if (!stock) return <MissingStock code={code} stocks={available} choose={choose} />
   return (
     <Session
       key={stock.code}
