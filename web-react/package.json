@@ -1,0 +1,42 @@
+{
+  "name": "pulse-market",
+  "private": true,
+  "version": "1.4.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node offline.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src && stylelint \"src/**/*.css\"",
+    "format": "prettier --write src",
+    "check": "prettier --check src",
+    "e2e": "node e2e.mjs"
+  },
+  "dependencies": {
+    "i18next": "^27.2.17",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-i18next": "^16.5.0",
+    "zod": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "picomatch": "^4.0.7",
+    "playwright": "^1.59.0",
+    "prettier": "^3.8.0",
+    "stylelint": "^17.4.0",
+    "stylelint-config-standard": "^40.0.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.57.0",
+    "vite": "^8.4.0",
+    "vitest": "^4.1.0"
+  }
+}
