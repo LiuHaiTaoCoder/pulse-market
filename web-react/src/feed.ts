@@ -153,7 +153,14 @@ export function useFeed(): Feed & { refresh: () => void; advance: () => void; da
         if (market.mode === 'archive') return
       } catch {
         if (disposed) return
-        set((prev) => ({ ...prev, failure, requestId, loading: false, now: Date.now() }))
+        // A failed refresh must not advance the simulated calendar to wall time.
+        set((prev) => ({
+          ...prev,
+          failure,
+          requestId,
+          loading: false,
+          now: prev.market?.mode === 'demo' ? prev.now : Date.now(),
+        }))
       }
       timer = window.setTimeout(load, 30000)
     }

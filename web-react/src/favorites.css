@@ -1,0 +1,163 @@
+.favorites-bar,
+.favorites-form,
+.favorites-store label,
+.favorites-members > div,
+.favorites-members label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.favorites-bar {
+  padding: 0 var(--pad) 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.favorites-bar select,
+.favorites-form select,
+.favorites-form input {
+  min-width: 0;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+
+.favorites-bar select {
+  max-width: 45%;
+  padding: 5px 9px;
+}
+
+.favorites-bar button {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.favorites-bar small {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.favorites-manager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: var(--pad);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.favorites-manager h3 {
+  font-size: 14px;
+}
+
+.favorites-manager p {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.favorites-manager input[type='checkbox'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--blue);
+  margin: 0;
+}
+
+.favorites-store label {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.favorites-form select,
+.favorites-form input {
+  flex: 1;
+  font-size: 13px;
+}
+
+.favorites-form button {
+  flex: none;
+}
+
+.favorites-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.favorites-confirm {
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+
+.favorites-confirm p {
+  margin-bottom: 8px;
+}
+
+.favorites-confirm button {
+  margin-right: 12px;
+}
+
+.favorites-members {
+  max-height: min(31vh, 290px);
+  overflow: auto;
+  margin-top: 8px;
+}
+
+.favorites-members > div {
+  min-height: 43px;
+  border-top: 1px solid var(--line);
+}
+
+.favorites-members label {
+  flex: 1;
+  padding: 8px 2px;
+  min-width: 0;
+}
+
+.favorites-members small {
+  color: var(--soft);
+}
+
+.favorites-manager > .link {
+  justify-self: start;
+  color: var(--soft);
+}
+
+.favorites-message,
+.favorites-manager .favorites-message {
+  padding: 6px var(--pad);
+  color: var(--ink);
+  font-size: 13px;
+  background: var(--tint);
+}
+
+@media (width <= 480px) {
+  .favorites-bar,
+  .favorites-form {
+    gap: 6px;
+  }
+
+  .favorites-bar select {
+    flex: 1;
+  }
+
+  .favorites-bar small {
+    font-size: 11px;
+  }
+
+  .favorites-manager {
+    gap: 12px;
+  }
+
+  .favorites-form .btn {
+    padding-inline: 8px;
+  }
+}

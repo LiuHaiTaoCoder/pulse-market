@@ -163,6 +163,7 @@ describe('inventory and P&L', () => {
     const third = filled(trade(second, s, 'sell', 200, now(s)))
     expect(summary(third, [], now(s))).toEqual({
       positions: [],
+      plans: [],
       equity: 10_058_320,
       cash: 10_058_320,
       fees: 1680,

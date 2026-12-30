@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { NotebookPen, Wallet, FastForward, ClipboardList, ArrowRight } from 'lucide-react'
 import { t } from './i18n'
 import { Term } from './Guide'
+import { HoldingPlans, PlanNotice } from './HoldingPlans'
 import {
   trade,
   currentPrice,
@@ -27,6 +28,8 @@ interface Props {
   stocks: Stock[]
   demo: boolean
   now: number
+  calendarNow: number
+  accountStore: PaperStore
   day: number
   advance: () => void
   selected: string
@@ -46,6 +49,38 @@ function read(key: string): Stored {
     return { book: emptyLedger(), original: null, memory: true }
   }
 }
+
+interface PaperStore {
+  key: string
+  store: Stored
+  update: (next: Stored) => void
+}
+
+// The parent desk is keyed by market mode and stays mounted across page changes.
+export function usePaperStore(demo: boolean): PaperStore {
+  const key = 'pulse.paper.v1.' + (demo ? 'demo' : 'live')
+  const [store, update] = useState(() => read(key))
+  useEffect(() => {
+    if (store.memory) return
+    const reload = (event: StorageEvent) => {
+      if (event.key === key || event.key === null) update(read(key))
+    }
+    window.addEventListener('storage', reload)
+    return () => window.removeEventListener('storage', reload)
+  }, [key, store.memory])
+  return { key, store, update }
+}
+
+interface NoticeProps extends Pick<Props, 'stocks' | 'accountStore' | 'now' | 'calendarNow'> {
+  open: () => void
+}
+
+export function PaperNotice({ accountStore, stocks, now, calendarNow, open }: NoticeProps) {
+  const { book } = accountStore.store
+  if (!book?.trades.length) return null
+  return <PlanNotice plans={summary(book, stocks, now, calendarNow).plans} open={open} />
+}
+
 function evidence(stock: Stock, stocks: Stock[]): string {
   const { five, mean } = analyzeStock(stock)
   const ranking = rankStocks(stocks)
@@ -161,14 +196,13 @@ function Holdings({
 }
 export function PaperDesk(props: Props) {
   const { stocks, selected, demo, day, advance, now, select, study } = props
-  const key = 'pulse.paper.v1.' + (demo ? 'demo' : 'live')
-  const [store, update] = useState(() => read(key))
+  const { key, store, update } = props.accountStore
   const [side, mode] = useState<Trade['side']>('buy')
   const [count, setCount] = useState('100')
   const [message, notice] = useState(''),
     [error, warn] = useState('')
   const book = store.book
-  const account = summary(book ?? emptyLedger(), stocks, now)
+  const account = summary(book ?? emptyLedger(), stocks, now, props.calendarNow)
   const stock = stocks.find((s) => s.code === selected)
   const holding = account.positions.find((p) => p.code === selected)
   const buying = side === 'buy'
@@ -177,16 +211,16 @@ export function PaperDesk(props: Props) {
   const amount = (valid ?? 0) * Number(count)
   const fees = feeFor(side, amount)
   useEffect(() => {
+    if (store.memory) return
     function sync(e: StorageEvent) {
       if (e.key === key || e.key === null) {
-        update(read(key))
         notice('')
         warn(t('paper.conflict'))
       }
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [key])
+  }, [key, store.memory])
   function switchSide(value: Trade['side']) {
     mode(value)
     notice('')
@@ -289,6 +323,7 @@ export function PaperDesk(props: Props) {
           {t(book ? 'paper.memory' : 'paper.invalidBook')}
         </div>
       )}
+      {account.plans.length > 0 && <HoldingPlans plans={account.plans} />}
       <div className="paper-grid">
         <section className="panel paper-form">
           <header className="panel-head">

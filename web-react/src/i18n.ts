@@ -7,8 +7,12 @@ import { REPLAY_ZH } from './replay-zh'
 import { RANKING_ZH } from './ranking-zh'
 import { MONITOR_ZH } from './monitor-zh'
 import { DAILY_ZH } from './daily-zh'
+import { FAVORITES_ZH } from './favorites-zh'
+import { ALERT_HISTORY_ZH } from './alert-history-zh'
 
 const ZH = {
+  favorites: FAVORITES_ZH,
+  alertHistory: ALERT_HISTORY_ZH,
   daily: DAILY_ZH,
   rankingHelp: RANKING_ZH,
   monitor: MONITOR_ZH,

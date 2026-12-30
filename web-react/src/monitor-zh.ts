@@ -14,6 +14,7 @@ export const MONITOR_ZH = {
   reason: '触发原因',
   status: '监控状态',
   quiet: '未触发',
+  muted: '已静音',
   partialMetrics: '部分指标暂时无法计算。',
   noWatch: '当前没有可用的盘中报价，提醒已暂停。',
   noVolume: '成交记录不足，暂时无法比较交易活跃度。',
@@ -34,5 +35,5 @@ export const MONITOR_ZH = {
     below: '比近 20 日均价低 {{value}}%，提醒线为 {{limit}}%。',
   },
   triggerScope: '全池 {{n}} 只触发提醒',
-  volumeSummary: '{{total}} 只股票可比较成交速度，其中 {{n}} 只达到 {{limit}} 倍提醒线。',
+  volumeSummary: '全池 {{total}} 只股票可比较成交速度，其中 {{n}} 只达到 {{limit}} 倍。静音不影响这项统计。',
 }

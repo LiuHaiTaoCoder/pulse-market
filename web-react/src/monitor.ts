@@ -8,11 +8,15 @@ function direction(key: keyof Thresholds, value: number): string {
   return key
 }
 
-export function monitorRow(stock: Stock, thresholds: Thresholds, now: number) {
+export type IsMuted = (code: string, key: keyof Thresholds) => boolean
+
+export function monitorRow(stock: Stock, thresholds: Thresholds, now: number, isMuted?: IsMuted) {
   const active = snapshotFresh(stock, now)
   const quote = latest(stock)
   const values = factors(stock)
-  const hits = signals(stock, thresholds, now)
+  const matches = signals(stock, thresholds, now)
+  const mutedHits = matches.filter((key) => isMuted?.(stock.code, key))
+  const hits = matches.filter((key) => !mutedHits.includes(key))
   const reasons = hits.map((key) => {
     const value = values[key]
     const name = direction(key, value)
@@ -27,13 +31,13 @@ export function monitorRow(stock: Stock, thresholds: Thresholds, now: number) {
     ? t('factor.unavailable')
     : hits.length
       ? t('factor.hit', { n: hits.length })
-      : t(partial ? 'monitor.insufficient' : 'monitor.quiet')
+      : t(mutedHits.length ? 'monitor.muted' : partial ? 'monitor.insufficient' : 'monitor.quiet')
   const first = reasons[0]
   const label = first
     ? reasons.length > 1
       ? t('monitor.more', { reason: first.label, n: reasons.length - 1 })
       : first.label
     : status
-  return { stock, quote, values, hits, reasons, partial, active, status, label }
+  return { stock, quote, values, hits, mutedHits, reasons, partial, active, status, label }
 }
 export type MonitorRow = ReturnType<typeof monitorRow>

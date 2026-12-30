@@ -9,6 +9,8 @@ import {
   ChartSpline,
 } from 'lucide-react'
 import { monitorRow, type MonitorRow } from './monitor'
+import type { AlertHistory } from './alert-history'
+import { AlertHistoryPanel } from './AlertHistoryPanel'
 import { Modal } from './Modal'
 import { t } from './i18n'
 import { COLOR, fmt, DEFAULTS, KEYS, pct, type Thresholds } from './market'
@@ -24,10 +26,17 @@ const ICONS = { ratio: ChartNoAxesColumn, rise: TrendingUp, amplitude: AudioLine
 interface Props {
   thresholds: Thresholds
   now: number
+  history: AlertHistory
 }
 
-export function FactorSummary({ stock, thresholds, now, more }: { stock: Stock; more: () => void } & Props) {
-  const { values, hits: alerts, active, quote } = monitorRow(stock, thresholds, now)
+export function FactorSummary({
+  stock,
+  thresholds,
+  now,
+  more,
+  history,
+}: { stock: Stock; more: () => void } & Props) {
+  const { values, hits: alerts, active, quote } = monitorRow(stock, thresholds, now, history.isMuted)
   return (
     <section className="panel factor-summary">
       <div className="panel-head">
@@ -62,7 +71,10 @@ export function FactorSummary({ stock, thresholds, now, more }: { stock: Stock; 
                   }}
                 />
               </div>
-              <small>{t('factor.threshold', { n: fmt(thresholds[k]) + (k === 'ratio' ? '' : '%') })}</small>
+              <small>
+                {t('factor.threshold', { n: fmt(thresholds[k]) + (k === 'ratio' ? '' : '%') })}
+                {history.isMuted(stock.code, k) && ' · ' + t('monitor.muted')}
+              </small>
             </div>
           )
         })}
@@ -90,14 +102,25 @@ function ReasonList({ row }: { row: MonitorRow }) {
         </p>
       ))}
       {row.partial && <span>{t('monitor.partialMetrics')}</span>}
-      {!row.partial && !row.hits.length && <span>{t('monitor.quiet')}</span>}
+      {!!row.mutedHits.length && <span>{t('alertHistory.mutedMatches', { n: row.mutedHits.length })}</span>}
+      {!row.partial && !row.hits.length && !row.mutedHits.length && <span>{t('monitor.quiet')}</span>}
     </>
   )
 }
 
-export function FactorTable({ stocks, thresholds, now, choose, settings, only, filter, novice }: TableProps) {
+export function FactorTable({
+  stocks,
+  thresholds,
+  now,
+  choose,
+  settings,
+  only,
+  filter,
+  novice,
+  history,
+}: TableProps) {
   const rows = stocks
-    .map((stock) => monitorRow(stock, thresholds, now))
+    .map((stock) => monitorRow(stock, thresholds, now, history.isMuted))
     .sort((a, b) => b.hits.length - a.hits.length || Number(b.active) - Number(a.active))
   const triggered = rows.filter((r) => r.hits.length)
   const visible = only ? triggered : rows
@@ -125,6 +148,7 @@ export function FactorTable({ stocks, thresholds, now, choose, settings, only, f
         <b>{t('monitor.count', { active, total: rows.length })}</b>
         {t(novice ? 'monitor.tip' : 'factor.tip')}
       </p>
+      <AlertHistoryPanel history={history} thresholds={thresholds} />
       <div className="table-wrap">
         <table className={novice ? 'monitor-simple' : 'monitor-numeric'}>
           <thead>

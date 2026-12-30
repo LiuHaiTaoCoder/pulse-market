@@ -37,6 +37,22 @@ describe('monitor labels', () => {
     expect(custom.reasons[0]?.text).toContain('提醒线为 6.00%')
     expect(monitorRow(TEST, { ratio: 3, amplitude: 8, bias: 10, rise: 7 }, NOW).status).toBe('未触发')
   })
+  it('silences individual alerts without changing the underlying values or other stocks', () => {
+    const muted = (code: string, key: string) => code === TEST.code && key === 'rise'
+    const row = monitorRow(TEST, DEFAULTS, NOW, muted)
+    expect(row.mutedHits).toEqual(['rise'])
+    expect(row.hits).toEqual(['ratio', 'amplitude', 'bias'])
+    expect(row.reasons.map((reason) => reason.key)).toEqual(row.hits)
+    expect(row.values.rise).toBeCloseTo(-6)
+    expect(monitorRow({ ...TEST, code: 'OTHER' }, DEFAULTS, NOW, muted).hits).toContain('rise')
+    expect(monitorRow(TEST, DEFAULTS, NOW, () => true)).toMatchObject({
+      label: '已静音',
+      status: '已静音',
+      hits: [],
+      reasons: [],
+    })
+    expect(monitorRow(TEST, DEFAULTS, NOW + 180001, () => true).status).toBe('暂停')
+  })
   it('distinguishes unavailable data from a genuine absence of alerts', () => {
     const short = { ...TEST, bars: TEST.bars.slice(-1) }
     expect(monitorRow(short, { ...DEFAULTS, rise: 7, amplitude: 8 }, NOW).status).toBe('数据不足')
