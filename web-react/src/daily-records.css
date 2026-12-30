@@ -1,0 +1,203 @@
+.daily-link,
+.daily-toolbar,
+.daily-meta,
+.daily-dates {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.daily-link,
+.daily-toolbar {
+  justify-content: space-between;
+}
+
+.daily-link {
+  background: linear-gradient(108deg, #e8f0ff, #f7faff);
+  border: 1px solid #dbe6fa;
+  border-radius: var(--radius);
+  padding: 13px var(--pad);
+}
+
+.daily-link b {
+  color: #2547b4;
+}
+
+.daily-link p,
+.daily-control p,
+.daily-meta {
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.7;
+  margin-top: 4px;
+}
+
+.daily-link button,
+.daily-toolbar button {
+  flex-shrink: 0;
+}
+
+.daily-control {
+  padding: var(--pad);
+}
+
+.daily-control .warning {
+  margin: 12px 0 0;
+  color: #87480f;
+}
+
+.daily-dates {
+  padding-top: 14px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.daily-dates button:disabled,
+.daily-toolbar button:disabled {
+  cursor: default;
+}
+
+.daily-meta {
+  padding: 0 var(--pad) 12px;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.daily-result .stats {
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+}
+
+.daily-result .stats strong {
+  font-size: clamp(20px, 2vw, 26px);
+}
+
+.daily-result .stats small {
+  color: var(--soft);
+}
+
+.daily-list .hint {
+  padding-block: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.daily-list td:last-child,
+.daily-list th:last-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.daily-list td:nth-child(5) {
+  font-weight: 600;
+}
+
+@media (width <= 960px) {
+  .daily-result .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+  }
+
+  .daily-result .stats > div:nth-child(2) {
+    border: 0;
+  }
+
+  .daily-list td,
+  .daily-list th {
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+}
+
+@media (width <= 740px) {
+  .daily-link,
+  .daily-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .daily .report-top,
+  .daily .panel-head,
+  .daily .actions {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .daily-dates .calendar {
+    width: auto;
+    flex: 1 0 max-content;
+    white-space: nowrap;
+    padding-inline: 6px;
+    font-size: 12px;
+    gap: 3px;
+  }
+
+  .daily-dates .calendar svg {
+    display: none;
+  }
+
+  .daily-dates .btn {
+    padding-inline: 7px;
+  }
+
+  .daily-list table,
+  .daily-list tbody {
+    display: block;
+  }
+
+  .daily-list thead {
+    position: absolute;
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .daily-list tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    border-top: 1px solid var(--line);
+    gap: 10px;
+    padding: 14px var(--pad);
+    white-space: normal;
+  }
+
+  .daily-list td {
+    text-align: left;
+    padding: 0;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+
+  .daily-list td:first-child {
+    grid-column: span 2;
+  }
+
+  .daily-list td:nth-child(2) {
+    text-align: right;
+  }
+
+  .daily-list td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--soft);
+    font-size: 12px;
+    font-weight: 400;
+    margin-bottom: 2px;
+  }
+
+  .daily-list td:nth-child(2)::before {
+    display: inline;
+    margin-right: 4px;
+  }
+
+  .daily-list td:last-child {
+    grid-column: 1/-1;
+    background: var(--bg);
+    padding: 8px 10px;
+    border-radius: 6px;
+  }
+}

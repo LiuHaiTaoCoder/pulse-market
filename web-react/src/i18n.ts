@@ -6,8 +6,10 @@ import { PAPER_ZH } from './paper-zh'
 import { REPLAY_ZH } from './replay-zh'
 import { RANKING_ZH } from './ranking-zh'
 import { MONITOR_ZH } from './monitor-zh'
+import { DAILY_ZH } from './daily-zh'
 
 const ZH = {
+  daily: DAILY_ZH,
   rankingHelp: RANKING_ZH,
   monitor: MONITOR_ZH,
   guide: GUIDE_ZH,

@@ -23,6 +23,8 @@ import { StockChart } from './StockChart'
 import { NewsFeed } from './NewsFeed'
 import { FactorSummary, FactorTable, Settings } from './Factors'
 import { Reports } from './Reports'
+import { DailyRecords } from './DailyRecords'
+import { useDailyRecords } from './use-daily-records'
 import { Archive } from './Archive'
 import { deduplicate, DEFAULTS, latest, visibleStocks, type Thresholds } from './market'
 import { MissingStock } from './MissingStock'
@@ -36,7 +38,19 @@ import './styles.css'
 import './desk.css'
 import './monitor.css'
 
-const ROUTES = ['home', 'study', 'market', 'factors', 'alerts', 'picks', 'review', 'news', 'replay', 'paper']
+const ROUTES = [
+  'home',
+  'study',
+  'market',
+  'factors',
+  'alerts',
+  'picks',
+  'review',
+  'news',
+  'replay',
+  'paper',
+  'tracking',
+]
 function readPage() {
   const value = location.hash.slice(1)
   return ROUTES.includes(value) ? value : 'home'
@@ -104,6 +118,7 @@ function readPro() {
 function Desk({ market, now, page, loading, failed, refresh, advance, day }: DeskProps) {
   const { mode } = market,
     demo = mode === 'demo'
+  const records = useDailyRecords(market, now, failed || loading)
   const offline = market.warnings?.includes('history_offline') ?? false
   const monitoring = failed || offline ? Infinity : now
   const stocks = useMemo(() => visibleStocks(market.stocks, monitoring), [market.stocks, monitoring])
@@ -165,7 +180,11 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
           <Brand />
           <nav>
             {links.map(([id, Icon, key]) => (
-              <button key={id} aria-current={id === page ? 'page' : undefined} onClick={() => navigate(id)}>
+              <button
+                key={id}
+                aria-current={id === page || (id === 'picks' && page === 'tracking') ? 'page' : undefined}
+                onClick={() => navigate(id)}
+              >
                 <Icon size={17} strokeWidth={1.9} />
                 {t(key)}
               </button>
@@ -294,6 +313,18 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             now={monitoring}
           />
         )}
+        {page === 'tracking' && (
+          <DailyRecords
+            feed={records}
+            demo={demo}
+            advance={advance}
+            canAdvance={!loading && day < 250}
+            back={() => {
+              showScreen(false)
+              navigate('picks')
+            }}
+          />
+        )}
         {page === 'picks' && market.archive && (
           <div className="archive-tabs">
             <button className={screen ? 'btn' : 'btn primary-btn'} onClick={() => showScreen(false)}>
@@ -309,6 +340,8 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         ) : (
           (page === 'picks' || page === 'review') && (
             <Reports
+              track={() => navigate('tracking')}
+              records={records}
               stocks={stocks}
               news={items}
               demo={demo}

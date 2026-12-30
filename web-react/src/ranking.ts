@@ -254,14 +254,24 @@ function walkForward(days: Observation[][]): Validation {
   return result
 }
 
-export function rankStocks(stocks: readonly Stock[]): RankingResult {
-  const { dates, days } = buildPanel(stocks)
+type CurrentRanking = Omit<RankingResult, 'validation'>
+
+function rankPanel({ dates, days }: ReturnType<typeof buildPanel>): CurrentRanking {
   const { weights, model, trainingSamples } = fit(days, Math.max(0, days.length - 1))
   return {
     date: dates.at(-1) ?? '',
     rows: relativeScores(days.at(-1) ?? [], weights),
-    validation: walkForward(days),
     trainingSamples,
     model,
   }
+}
+
+// Saving a daily snapshot only needs one fit, not the historical evaluation.
+export function currentRanking(stocks: readonly Stock[]): CurrentRanking {
+  return rankPanel(buildPanel(stocks))
+}
+
+export function rankStocks(stocks: readonly Stock[]): RankingResult {
+  const panel = buildPanel(stocks)
+  return { ...rankPanel(panel), validation: walkForward(panel.days) }
 }

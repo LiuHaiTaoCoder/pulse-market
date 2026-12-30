@@ -435,12 +435,134 @@ try {
     .getByText(/卖出 合成甲/)
     .waitFor()
   await timed.context().close()
+  const training = await setup(1440, 1000)
+  await training.goto(url + '#picks')
+  await training.getByText('已保存 1 份原始名单').waitFor()
+  await button(training, '查看选股验证').click()
+  const datePicker = training.getByLabel('名单收盘日')
+  const originalDate = await datePicker.inputValue()
+  const names = training.locator('.daily-list tbody tr td:first-child')
+  const originals = await names.allTextContents()
+  assert.equal(originals.length, 3)
+  await training.getByText('等待下一个收盘日').waitFor()
+  await button(training, '下一模拟日').click()
+  await training.getByText('已保存 2 份').waitFor()
+  await training.getByText(/已核对 3 只，另有 0 只待核对/).waitFor()
+  assert.equal(await datePicker.inputValue(), originalDate)
+  assert.deepEqual(await names.allTextContents(), originals)
+  await shot(training, 'daily-report')
+  const downloaded = training.waitForEvent('download')
+  await button(training, '导出验证报告').click()
+  const report = await downloaded
+  assert.equal(report.suggestedFilename(), 'pulse-verification-' + originalDate + '.txt')
+  const content = await readFile(await report.path(), 'utf8')
+  for (const line of [...originals, '模拟行情', '同期原股票池平均涨跌', '可比 16 / 16 只']) {
+    assert.ok(content.includes(line), 'Missing verification field ' + line)
+  }
+  await button(training, '查看原股票池（16 只）').click()
+  assert.equal(await names.count(), 16)
+  await training.reload()
+  await training.getByText(/已核对 3 只，另有 0 只待核对/).waitFor()
+  assert.deepEqual(await names.allTextContents(), originals)
+  await button(training, '每日复盘').click()
+  await button(training, '查看选股验证').click()
+  for (const width of [390, 320]) {
+    await training.setViewportSize({ width, height: 860 })
+    await shot(training, 'daily-mobile-' + width)
+  }
+  await button(training, '最新名单').click()
+  await training.getByText('等待下一个收盘日').waitFor()
+  assert.notEqual(await datePicker.inputValue(), originalDate)
+  await button(training, '暂停自动记录').click()
+  await button(training, '开启自动记录').waitFor()
+  await button(training, '下一模拟日').click()
+  await training.waitForFunction(() => localStorage.getItem('pulse.sim-day') === '2')
+  await training.reload()
+  await training.getByText('已保存 2 份').waitFor()
+  await button(training, '开启自动记录').click()
+  await training.getByText('已保存 3 份').waitFor()
+  const peer = await training.context().newPage()
+  peer.setDefaultTimeout(9000)
+  await peer.goto(url + '#tracking')
+  await peer.getByText('已保存 3 份').waitFor()
+  await button(peer, '暂停自动记录').click()
+  await button(training, '开启自动记录').waitFor()
+  await peer.close()
+  await training.context().close()
+
+  const corrupt = await setup(1100, 800)
+  await corrupt.addInitScript(() => localStorage.setItem('pulse.daily.v1.demo', 'broken'))
+  await corrupt.goto(url + '#tracking')
+  await corrupt.getByText(/本地验证记录格式异常/).waitFor()
+  assert.equal(await corrupt.evaluate(() => localStorage.getItem('pulse.daily.v1.demo')), 'broken')
+  await corrupt.context().close()
+
+  const full = await setup(1100, 800)
+  await full.goto(url + '#tracking')
+  await full.getByText('已保存 1 份').waitFor()
+  const before = await full.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'pulse.daily.v1.demo') throw new DOMException('full', 'QuotaExceededError')
+      original.call(this, key, value)
+    }
+    return localStorage.getItem('pulse.daily.v1.demo')
+  })
+  await button(full, '下一模拟日').click()
+  await full.getByText(/保存失败，请检查浏览器存储空间/).waitFor()
+  assert.equal(await full.evaluate(() => localStorage.getItem('pulse.daily.v1.demo')), before)
+  await full.reload()
+  await full.getByText('已保存 2 份').waitFor()
+  await full.context().close()
+
+  const optIn = await setup(1320, 900)
+  await optIn.clock.setFixedTime(new Date('2026-02-10T15:15:00+08:00'))
+  const generated = Array.from({ length: 20 }, (_, i) => ({
+    ...candle,
+    date: new Date(Date.UTC(2026, 1, 10 - (19 - i))).toISOString().slice(0, 10),
+  }))
+  const data = {
+    mode: 'live',
+    stocks: ['A', 'B', 'C', 'D'].map((code) => ({ ...fake, name: '样本' + code, code, bars: generated })),
+    news: [],
+  }
+  await optIn.route('**/api/v1/markets', (route) =>
+    route.fulfill({ json: { code: 0, requestId: 'e'.repeat(32), data } }),
+  )
+  await optIn.goto(url + '#tracking')
+  await button(optIn, '开启自动记录').waitFor()
+  assert.equal(await optIn.evaluate(() => localStorage.getItem('pulse.daily.v1.live')), null)
+  await button(optIn, '开启自动记录').click()
+  await optIn.getByText('已保存 1 份').waitFor()
+  assert.equal(await optIn.evaluate(() => localStorage.getItem('pulse.daily.v1.demo')), null)
+  await optIn.clock.setFixedTime(new Date('2026-02-11T15:15:00+08:00'))
+  data.stocks = data.stocks
+    .filter((s) => s.code !== 'B')
+    .map((s) => ({
+      ...s,
+      bars: [...s.bars, { ...candle, date: '2026-02-11', close: 22 }],
+    }))
+  await button(optIn, '刷新行情').click()
+  await optIn.getByText(/已核对 2 只，另有 1 只待核对/).waitFor()
+  await optIn.getByText('等待原池数据齐全').waitFor()
+  await optIn.locator('.daily-list tr').filter({ hasText: '样本B' }).getByText('待核对').waitFor()
+  data.stocks = [{ ...fake, code: 'E', bars: generated }]
+  data.warnings = ['history_offline']
+  await button(optIn, '刷新行情').click()
+  await optIn.getByText('数据连接异常，暂时停止保存和核对。').waitFor()
+  await optIn.getByText('已保存 2 份').waitFor()
+  await optIn.getByText(/已核对 2 只，另有 1 只待核对/).waitFor()
+  await optIn.context().close()
   const local = await setup(1200, 800)
   await local.context().setOffline(true)
   await local.goto(new URL('./dist/demo.html', import.meta.url).href)
   await local.getByText('模拟行情').waitFor()
   await button(local, '盘后选股').click()
   await local.getByText('本地逻辑回归').waitFor()
+  await button(local, '查看选股验证').click()
+  await local.getByText('已保存 1 份').waitFor()
+  await button(local, '下一模拟日').click()
+  await local.getByText(/已核对 3 只，另有 0 只待核对/).waitFor()
   if (fixture) {
     const history = await setup(1400, 900)
     await history.goto('http://127.0.0.1:' + fixture + '/')

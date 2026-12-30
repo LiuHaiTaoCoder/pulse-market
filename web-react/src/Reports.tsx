@@ -1,5 +1,14 @@
 import { useState, useMemo } from 'react'
-import { CalendarDays, ScanLine, Download, BookOpenCheck, ChartNoAxesCombined } from 'lucide-react'
+import {
+  CalendarDays,
+  ScanLine,
+  Download,
+  BookOpenCheck,
+  ChartNoAxesCombined,
+  History,
+  ArrowRight,
+} from 'lucide-react'
+import type { RecordFeed } from './use-daily-records'
 import { rankStocks, type RankingResult, type RankingRow } from './ranking'
 import { strongest } from './insights'
 import { type Flash, COLOR, CHANGE, pct, fmt } from './market'
@@ -9,6 +18,8 @@ import { StockChart } from './StockChart'
 import { t } from './i18n'
 
 interface Props {
+  records: RecordFeed
+  track: () => void
   stocks: Stock[]
   news: Flash[]
   demo: boolean
@@ -67,6 +78,23 @@ export function Reports(props: Props) {
           </select>
         </label>
       </div>
+      <section className="daily-link">
+        <div>
+          <b>
+            {props.records.problem
+              ? t('daily.' + props.records.problem)
+              : props.records.enabled
+                ? t('daily.recorded', { n: props.records.days.length })
+                : t('daily.pausedLink')}
+          </b>
+          <p>{t('daily.rerun')}</p>
+        </div>
+        <button className="btn primary-btn" onClick={props.track}>
+          <History size={16} />
+          {t('daily.link')}
+          <ArrowRight size={14} />
+        </button>
+      </section>
       {demo && <div className="sample-note">{t('rank.sample')}</div>}
       {review ? <Review {...body} /> : <Ranking {...body} />}
       {preview && (
