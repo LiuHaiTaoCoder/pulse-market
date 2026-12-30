@@ -23,8 +23,11 @@ import { StockChart } from './StockChart'
 import { NewsFeed } from './NewsFeed'
 import { FactorSummary, FactorTable, Settings } from './Factors'
 import { Reports } from './Reports'
+import { DailyRecords } from './DailyRecords'
+import { useDailyRecords } from './use-daily-records'
 import { Archive } from './Archive'
-import { deduplicate, DEFAULTS, latest, snapshotFresh, type Thresholds } from './market'
+import { deduplicate, DEFAULTS, latest, visibleStocks, type Thresholds } from './market'
+import { MissingStock } from './MissingStock'
 import type { Market } from './types'
 import { Home } from './Home'
 import { Research } from './Research'
@@ -33,8 +36,21 @@ import { PaperDesk } from './PaperDesk'
 import { Replay } from './Replay'
 import './styles.css'
 import './desk.css'
+import './monitor.css'
 
-const ROUTES = ['home', 'study', 'market', 'factors', 'picks', 'review', 'news', 'replay', 'paper']
+const ROUTES = [
+  'home',
+  'study',
+  'market',
+  'factors',
+  'alerts',
+  'picks',
+  'review',
+  'news',
+  'replay',
+  'paper',
+  'tracking',
+]
 function readPage() {
   const value = location.hash.slice(1)
   return ROUTES.includes(value) ? value : 'home'
@@ -102,17 +118,11 @@ function readPro() {
 function Desk({ market, now, page, loading, failed, refresh, advance, day }: DeskProps) {
   const { mode } = market,
     demo = mode === 'demo'
+  const records = useDailyRecords(market, now, failed || loading)
   const offline = market.warnings?.includes('history_offline') ?? false
   const monitoring = failed || offline ? Infinity : now
-  const stocks = useMemo(
-    () =>
-      market.stocks.map((stock) => {
-        if (!stock.quote || snapshotFresh(stock, monitoring)) return stock
-        const { name, code, sector, bars } = stock
-        return { name, code, sector, bars }
-      }),
-    [market.stocks, monitoring],
-  )
+  const stocks = useMemo(() => visibleStocks(market.stocks, monitoring), [market.stocks, monitoring])
+  const paused = stocks.filter((s) => !s.quote).length
   const [code, select] = useState(stocks[0]!.code),
     [stars, star] = useState<string[]>([])
   const [settings, show] = useState(false),
@@ -121,10 +131,10 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
     [dictionary, open] = useState(false),
     [pro, prefer] = useState(readPro)
   const professional = page === 'market' || (page !== 'study' && pro)
-  const current = stocks.find((s) => s.code === code) ?? stocks[0]!
+  const current = stocks.find((s) => s.code === code)
   const toggle = (value: string) =>
     star((old) => (old.includes(value) ? old.filter((v) => v !== value) : [...old, value]))
-  const favorite = { starred: stars.includes(current.code), toggle: () => toggle(current.code) }
+  const favorite = { starred: stars.includes(code), toggle: () => toggle(code) }
   const route = professional ? 'market' : 'study'
   const choose = (value: string) => {
     select(value)
@@ -170,16 +180,20 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
           <Brand />
           <nav>
             {links.map(([id, Icon, key]) => (
-              <button key={id} aria-current={id === page ? 'page' : undefined} onClick={() => navigate(id)}>
+              <button
+                key={id}
+                aria-current={id === page || (id === 'picks' && page === 'tracking') ? 'page' : undefined}
+                onClick={() => navigate(id)}
+              >
                 <Icon size={17} strokeWidth={1.9} />
                 {t(key)}
               </button>
             ))}
           </nav>
           <div className="status">
-            <span className={'mode ' + (demo || offline || failed ? 'demo' : '')}>
+            <span className={'mode ' + (demo || paused === stocks.length ? 'demo' : '')}>
               <i />
-              {t(failed || offline ? 'guide.history' : demo ? 'demo' : 'live')}
+              {t(demo ? 'demo' : paused === stocks.length ? 'guide.history' : 'live')}
             </span>
             <span className="time" title={t('chart.snapshot', { time })}>
               <Clock3 size={14} />
@@ -236,8 +250,13 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             {market.warnings.map((k) => t('errors.' + k, { defaultValue: t('errors.unknown') })).join(' · ')}
           </div>
         )}
-        {!demo && !offline && !failed && !stocks.some((s) => snapshotFresh(s, now)) && (
-          <div className="warning">{t('delayed')}</div>
+        {!demo && !offline && !failed && paused > 0 && (
+          <div className="warning" role="status">
+            {paused < stocks.length ? t('monitor.partial', { n: paused }) : t('delayed')}
+          </div>
+        )}
+        {!current && (page === 'study' || page === 'market') && (
+          <MissingStock code={code} stocks={stocks} choose={select} />
         )}
         {page === 'home' && (
           <Home
@@ -252,10 +271,11 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             help={help}
           />
         )}
-        {page === 'study' && (
+        {page === 'study' && current && (
           <Research
             stocks={stocks}
             stock={current}
+            thresholds={thresholds}
             select={select}
             items={items}
             now={monitoring}
@@ -266,7 +286,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             help={help}
           />
         )}
-        {page === 'market' && (
+        {page === 'market' && current && (
           <div className="workspace">
             <Watchlist stocks={stocks} code={current.code} choose={select} stars={stars} />
             <div className="center">
@@ -281,13 +301,28 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             <NewsFeed items={items} today={today} more={() => navigate('news')} />
           </div>
         )}
-        {page === 'factors' && (
+        {(page === 'factors' || page === 'alerts') && (
           <FactorTable
+            novice={!professional}
+            only={page === 'alerts'}
+            filter={(only) => navigate(only ? 'alerts' : 'factors')}
             stocks={stocks}
             choose={choose}
             thresholds={thresholds}
             settings={edit}
             now={monitoring}
+          />
+        )}
+        {page === 'tracking' && (
+          <DailyRecords
+            feed={records}
+            demo={demo}
+            advance={advance}
+            canAdvance={!loading && day < 250}
+            back={() => {
+              showScreen(false)
+              navigate('picks')
+            }}
           />
         )}
         {page === 'picks' && market.archive && (
@@ -305,6 +340,8 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         ) : (
           (page === 'picks' || page === 'review') && (
             <Reports
+              track={() => navigate('tracking')}
+              records={records}
               stocks={stocks}
               news={items}
               demo={demo}
@@ -318,7 +355,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         {page === 'paper' && (
           <PaperDesk
             stocks={stocks}
-            selected={current.code}
+            selected={code}
             demo={demo}
             now={loading ? Infinity : monitoring}
             day={day}
@@ -327,7 +364,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             study={choose}
           />
         )}
-        {page === 'replay' && <Replay stocks={stocks} initialCode={current.code} demo={demo} />}
+        {page === 'replay' && <Replay stocks={stocks} initialCode={code} demo={demo} />}
       </main>
       {settings && <Settings thresholds={thresholds} save={save} close={() => show(false)} demo={demo} />}
       {dictionary && <Glossary close={() => open(false)} />}

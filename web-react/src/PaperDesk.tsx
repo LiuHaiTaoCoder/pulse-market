@@ -51,11 +51,8 @@ function evidence(stock: Stock, stocks: Stock[]): string {
   const ranking = rankStocks(stocks)
   const row = ranking.rows.find((item) => item.code === stock.code)
   const place =
-    row && ranking.rows.length > 1
-      ? t('guide.rank', {
-          index: ranking.rows.findIndex((item) => item.score === row.score) + 1,
-          n: ranking.rows.length,
-        })
+    row && row.position !== null
+      ? t('guide.rank', { index: row.position, n: ranking.rows.length })
       : t('guide.noRank')
   return t('paper.evidence', {
     change: pct(five),
@@ -324,6 +321,11 @@ export function PaperDesk(props: Props) {
                   switchSide(side)
                 }}
               >
+                {!stock && (
+                  <option value={selected} disabled>
+                    {t('monitor.option', { code: selected })}
+                  </option>
+                )}
                 {stocks.map((s) => (
                   <option key={s.code} value={s.code}>
                     {s.name} {s.code}
@@ -390,7 +392,11 @@ export function PaperDesk(props: Props) {
                 {t(buying ? 'paper.netBuy' : 'paper.netSell')} {money(amount + (buying ? fees : -fees))}
               </b>
             </div>
-            {!valid && <p className="warning">{t('paper.quoteMissing')}</p>}
+            {!valid && (
+              <p className="warning" role="status">
+                {stock ? t('paper.quoteMissing') : t('monitor.locked', { code: selected })}
+              </p>
+            )}
             {error && (
               <p role="alert" className="warning">
                 {error}

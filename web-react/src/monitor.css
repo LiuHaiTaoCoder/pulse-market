@@ -1,0 +1,149 @@
+.missing-stock {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: var(--pad);
+}
+
+.missing-stock h2 {
+  overflow-wrap: anywhere;
+}
+
+.missing-stock p,
+.monitor-reasons,
+.monitor-price small {
+  color: var(--soft);
+}
+
+.missing-stock select {
+  max-width: 100%;
+}
+
+.close-stamp {
+  font-size: 11px;
+  color: #96541d;
+  line-height: 1.45;
+}
+
+.row-title .close-stamp {
+  white-space: nowrap;
+  font-size: 10px;
+}
+
+.stock-item .close-stamp {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.narrow-trigger {
+  display: none;
+}
+
+.monitor-panel .hint {
+  padding-top: 0;
+}
+
+.monitor-hint b {
+  margin-right: 14px;
+  color: var(--ink);
+}
+
+.monitor-reasons {
+  text-align: left;
+  white-space: normal;
+  width: 54%;
+  line-height: 1.7;
+  font-size: 13px;
+}
+
+.monitor-reasons p + p {
+  margin-top: 4px;
+}
+
+.monitor-reasons b {
+  color: #915013;
+  margin-right: 10px;
+  font-weight: 600;
+}
+
+.monitor-price small {
+  display: block;
+  margin-top: 3px;
+}
+
+.study-notice {
+  margin: 14px var(--pad) 0;
+  padding: 12px 14px;
+  background: #fff7e9;
+  color: #854a10;
+  font-size: 13px;
+  border-radius: 8px;
+  line-height: 1.75;
+}
+
+.study-notice p {
+  margin-top: 2px;
+}
+
+@media (width <= 1000px) {
+  .narrow-trigger {
+    display: block;
+    color: #955419;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .home-row:not(.col-head) {
+    padding-block: 6px;
+  }
+}
+
+@media (width <= 740px) {
+  .monitor-simple,
+  .monitor-simple tbody {
+    display: block;
+  }
+
+  .monitor-simple thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .monitor-simple tr {
+    padding: 14px var(--pad);
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    white-space: normal;
+  }
+
+  .monitor-simple .stock-link {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+
+  .monitor-simple td {
+    border: 0;
+    padding: 0;
+  }
+
+  .monitor-simple .monitor-reasons {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: auto;
+  }
+
+  .monitor-price small {
+    white-space: nowrap;
+    font-size: 11px;
+  }
+}

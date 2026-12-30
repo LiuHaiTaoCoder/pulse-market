@@ -51,7 +51,7 @@ export function deduplicate(rows: News[]): Flash[] {
 export function latest(s: Stock): Quote {
   const b = s.bars.at(-1)!
   if (s.quote && s.quote.time.slice(0, 10) >= b.date) return s.quote
-  return { ...b, time: b.date, prevClose: s.bars.at(-2)?.close ?? b.close }
+  return { ...b, time: b.date, prevClose: s.bars.at(-2)?.close ?? NaN }
 }
 export function pastBars(s: Stock): Bar[] {
   const day = latest(s).time.slice(0, 10)
@@ -84,10 +84,49 @@ export function factors(s: Stock): Thresholds {
     bias: history.length >= 19 ? CHANGE(q.close, ma) : NaN,
   }
 }
+const MAX_AGE_MS = 180_000
+const CLOCK_SKEW_MS = 60_000
+function quoteTime(quote: Quote): number {
+  return Date.parse(quote.time.replace(' ', 'T') + '+08:00')
+}
 export function snapshotFresh(s: Stock, now: number): boolean {
   if (!s.quote || s.quote.time.slice(0, 10) < s.bars.at(-1)!.date) return false
-  const age = now - Date.parse(s.quote.time.replace(' ', 'T') + '+08:00')
-  return age >= -60000 && age <= 180000
+  const age = now - quoteTime(s.quote)
+  return age >= -CLOCK_SKEW_MS && age <= MAX_AGE_MS
+}
+export function nextSnapshotCheck(stocks: readonly Stock[], now: number): number | undefined {
+  let next = Infinity
+  for (const s of stocks) {
+    if (!s.quote || !snapshotFresh(s, now)) continue
+    const time = quoteTime(s.quote)
+    // Future quotes inside the skew allowance are not executable before their timestamp.
+    next = Math.min(next, time > now ? time : time + MAX_AGE_MS + 1)
+  }
+  return Number.isFinite(next) ? next : undefined
+}
+
+export function visibleStocks(stocks: readonly Stock[], now: number): Stock[] {
+  return stocks.map((stock) => {
+    if (!stock.quote || snapshotFresh(stock, now)) return stock
+    const { name, code, sector, bars } = stock
+    return { name, code, sector, bars }
+  })
+}
+
+interface WatchRow {
+  s: Stock
+  move: number
+}
+export function compareWatchRows(a: WatchRow, b: WatchRow, order: number): number {
+  if (!!a.s.quote !== !!b.s.quote) return a.s.quote ? -1 : 1
+  if (!a.s.quote && !b.s.quote) {
+    const byDate = b.s.bars.at(-1)!.date.localeCompare(a.s.bars.at(-1)!.date)
+    if (byDate) return byDate
+  }
+  if (!Number.isFinite(a.move) || !Number.isFinite(b.move)) {
+    return Number(Number.isFinite(b.move)) - Number(Number.isFinite(a.move))
+  }
+  return order * (a.move - b.move)
 }
 export function signals(s: Stock, thresholds: Thresholds, now: number): (keyof Thresholds)[] {
   if (!snapshotFresh(s, now)) return []

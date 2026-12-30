@@ -8,6 +8,9 @@ import {
   elapsed,
   factors,
   latest,
+  nextSnapshotCheck,
+  visibleStocks,
+  compareWatchRows,
   pastBars,
   signals,
   snapshotFresh,
@@ -90,6 +93,45 @@ describe('intraday factors', () => {
 })
 
 describe('snapshot freshness and close-only replay', () => {
+  it('moves the wake-up deadline forward as different quotes expire', () => {
+    const a = stock(),
+      b = stock()
+    b.quote!.time = '2026-03-23 11:29:30'
+    const pool = [a, b]
+    expect(nextSnapshotCheck(pool, NOW)).toBe(NOW + 150001)
+    expect(nextSnapshotCheck(pool, NOW + 150001)).toBe(NOW + 180001)
+    expect(nextSnapshotCheck(pool, NOW + 180001)).toBeUndefined()
+    expect(nextSnapshotCheck([a], NOW - 1000)).toBe(NOW)
+    expect(visibleStocks(pool, NOW + 150001).map((s) => !!s.quote)).toEqual([true, false])
+    expect(visibleStocks(pool, Infinity).every((s) => !s.quote)).toBe(true)
+    expect(pool[1]!.quote).toBeDefined()
+  })
+
+  it('keeps snapshots ahead of historical prices in both directions and missing changes last', () => {
+    const s = stock()
+    const historical = visibleStocks([s], Infinity)[0]!
+    const older = { ...historical, bars: s.bars.slice(0, -1) }
+    for (const order of [-1, 0, 1]) {
+      const rows = [
+        { s: older, move: 4 },
+        { s: historical, move: NaN },
+        { s, move: -3 },
+        { s: historical, move: 1 },
+      ]
+      rows.sort((a, b) => compareWatchRows(a, b, order))
+      expect(rows.map((r) => r.move)).toEqual([-3, 1, NaN, 4])
+    }
+  })
+
+  it('never turns the first historical close into a flat day with a known amplitude', () => {
+    const s = stock()
+    delete s.quote
+    s.bars = s.bars.slice(-1)
+    expect(latest(s).close).toBe(100)
+    expect(factors(s).rise).toBeNaN()
+    expect(factors(s).amplitude).toBeNaN()
+  })
+
   it('uses China time with a one-minute clock skew allowance and three-minute expiry', () => {
     const s = stock()
     expect(snapshotFresh(s, NOW - 60001)).toBe(false)

@@ -16,12 +16,14 @@ import { t } from './i18n'
 import { FRAME } from './feed'
 import { rankStocks, type RankingResult } from './ranking'
 import { StockChart } from './StockChart'
-import { fmt, pct, snapshotFresh, COLOR, type Flash } from './market'
+import { fmt, pct, snapshotFresh, COLOR, type Flash, type Thresholds } from './market'
+import { monitorRow } from './monitor'
 import { Term } from './Guide'
 import type { Stock } from './types'
 interface Props {
   stocks: Stock[]
   stock: Stock
+  thresholds: Thresholds
   select: (s: string) => void
   items: Flash[]
   now: number
@@ -164,7 +166,6 @@ function Explanation({ stock }: { stock: Stock }) {
 
 function ModelCard({ ranking, code }: { ranking: RankingResult; code: string }) {
   const row = ranking.rows.find((r) => r.code === code)
-  const place = row ? ranking.rows.findIndex((r) => r.score === row.score) + 1 : 0
   const driver = row ? strongest(row) : null
   return (
     <section className="panel model-card">
@@ -182,9 +183,9 @@ function ModelCard({ ranking, code }: { ranking: RankingResult; code: string }) 
             name: t(ranking.model === 'logistic' ? 'rank.model' : 'rank.fallback'),
           })}
         </small>
-        {row && driver && ranking.rows.length > 1 ? (
+        {row && driver && row.position !== null ? (
           <>
-            <h3>{t('guide.rank', { index: place, n: ranking.rows.length })}</h3>
+            <h3>{t('guide.rank', { index: row.position, n: ranking.rows.length })}</h3>
             <p>
               {Math.abs(driver.delta) > 1e-8
                 ? t('guide.driver', {
@@ -221,6 +222,7 @@ function ModelCard({ ranking, code }: { ranking: RankingResult; code: string }) 
   )
 }
 export function Research({
+  thresholds,
   stocks,
   stock,
   items,
@@ -235,6 +237,7 @@ export function Research({
 }: Props) {
   const [financial, change] = useState(false)
   const fresh = snapshotFresh(stock, now)
+  const { reasons } = monitorRow(stock, thresholds, now)
   const { q, openMove, move } = analyzeStock(stock)
   const news = related(stock, items)
   const ranking = useMemo(() => rankStocks(stocks), [stocks])
@@ -285,7 +288,9 @@ export function Research({
             {[
               [
                 t('guide.bar'),
-                t('guide.barValue', { open: pct(openMove), prev: pct(move) }) + t('guide.shade'),
+                (Number.isFinite(move)
+                  ? t('guide.barValue', { open: pct(openMove), prev: pct(move) })
+                  : t('monitor.notEnough')) + t('guide.shade'),
               ],
               [t('guide.timing'), t('guide.timingAnswer')],
               [t('guide.modelQuestion'), t('guide.modelAnswer')],
@@ -341,7 +346,17 @@ export function Research({
             {financial ? (
               <Financials key={stock.code} code={stock.code} demo={demo} offline={offline} />
             ) : (
-              <Explanation stock={stock} />
+              <>
+                {reasons.length > 0 && (
+                  <div className="study-notice">
+                    <b>{t('monitor.reason')}</b>
+                    {reasons.map((reason) => (
+                      <p key={reason.key}>{reason.text}</p>
+                    ))}
+                  </div>
+                )}
+                <Explanation stock={stock} />
+              </>
             )}
           </section>
           <ModelCard ranking={ranking} code={stock.code} />

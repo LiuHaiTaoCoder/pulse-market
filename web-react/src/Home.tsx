@@ -17,7 +17,7 @@ import { t } from './i18n'
 import {
   latest,
   factors,
-  snapshotFresh,
+  compareWatchRows,
   COLOR,
   pct,
   fmt,
@@ -25,6 +25,7 @@ import {
   type Flash,
   type Thresholds,
 } from './market'
+import { monitorRow } from './monitor'
 import { Trend } from './Watchlist'
 import { NewsFeed } from './NewsFeed'
 import { Lesson } from './Guide'
@@ -168,12 +169,13 @@ function Curve({ stocks }: { stocks: Stock[] }) {
     </div>
   )
 }
-function Brief({ stocks, now }: { stocks: Stock[]; now: number }) {
+function Brief({ stocks, now, thresholds }: Pick<HomeProps, 'stocks' | 'now' | 'thresholds'>) {
   const view = overview(stocks, now)
   const { up, down, flat, rows, average } = view
   const lead = rows[0],
     last = rows.at(-1)
-  const hot = rows.filter((r) => factors(r.stock).ratio >= 1.5).length
+  const comparable = rows.filter((r) => Number.isFinite(factors(r.stock).ratio))
+  const hot = comparable.filter((r) => signals(r.stock, thresholds, now).includes('ratio')).length
   return (
     <section className="panel brief">
       <div className="brief-text">
@@ -216,9 +218,13 @@ function Brief({ stocks, now }: { stocks: Stock[]; now: number }) {
                   })
                 : t('guide.one', { name: lead.stock.name, change: pct(lead.move) })}
               {view.fresh
-                ? hot
-                  ? t('guide.volumeCount', { n: hot })
-                  : t('guide.noActive')
+                ? comparable.length
+                  ? t('monitor.volumeSummary', {
+                      n: hot,
+                      total: comparable.length,
+                      limit: fmt(thresholds.ratio),
+                    })
+                  : t('monitor.noVolume')
                 : t('guide.stale')}
             </p>
           </>
@@ -235,32 +241,18 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
   const [only, filter] = useState(false),
     [query, search] = useState(''),
     [order, sort] = useState(0)
-  const rows = stocks
+  const all = stocks.map((s) => {
+    const item = monitorRow(s, thresholds, now)
+    return { s, q: item.quote, move: item.values.rise, item }
+  })
+  const rows = all
     .filter(
-      (s) =>
+      ({ s }) =>
         (!only || favorites.includes(s.code)) &&
         (s.name + s.code).toUpperCase().includes(query.toUpperCase().trim()),
     )
-    .map((s) => {
-      const q = latest(s),
-        { rise, ratio, bias, amplitude } = factors(s)
-      const key = !snapshotFresh(s, now)
-        ? 'historyLabel'
-        : ratio >= 1.5
-          ? 'active'
-          : amplitude >= 5
-            ? 'largeMove'
-            : ratio < 0.75
-              ? 'quiet'
-              : bias > 0
-                ? 'above'
-                : bias < 0
-                  ? 'below'
-                  : 'regular'
-      return { s, q, move: rise, key }
-    })
-  if (order) rows.sort((a, b) => order * (a.move - b.move))
-  const hit = stocks.filter((s) => signals(s, thresholds, now).length > 0).length
+    .sort((a, b) => compareWatchRows(a, b, order))
+  const hit = all.filter(({ item }) => item.hits.length > 0).length
   return (
     <section className="panel hub-list">
       <div className="panel-head">
@@ -269,9 +261,9 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
           <small>{stocks.length}</small>
         </h2>
         <div className="hub-controls">
-          <button className="alert-link" onClick={() => page('factors')}>
+          <button className="alert-link" onClick={() => page(hit ? 'alerts' : 'factors')}>
             <Activity size={15} />
-            {hit ? t('guide.watchCount', { n: hit }) : t('guide.monitor')}
+            {hit ? t('monitor.triggerScope', { n: hit }) : t('guide.monitor')}
             <ChevronRight size={14} />
           </button>
           <label className="search">
@@ -300,17 +292,17 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
       </div>
       <div className="home-row col-head">
         <span>{t('guide.stock')}</span>
-        <span>{t('list.price')}</span>
+        <span>{t('monitor.latest')}</span>
         <button aria-label={t('list.sort')} onClick={() => sort(order === -1 ? 1 : order === 1 ? 0 : -1)}>
           {t('list.move')}
           <ArrowUpDown size={12} />
         </button>
         <span>{t('guide.trend')}</span>
-        <span>{t('guide.reason')}</span>
+        <span>{t('monitor.status')}</span>
         <span />
       </div>
       <div className="hub-rows scroll">
-        {rows.map(({ s, q, move, key }) => {
+        {rows.map(({ s, q, move, item }) => {
           const isFav = favorites.includes(s.code)
           return (
             <div className="home-row" key={s.code}>
@@ -325,15 +317,25 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
                 <button className="row-title" onClick={() => study(s.code)}>
                   <b>{s.name}</b>
                   <small>{s.code}</small>
+                  {!item.active && (
+                    <small className="close-stamp">{t('monitor.close', { date: q.time })}</small>
+                  )}
+                  {item.hits.length > 0 && <small className="narrow-trigger">{item.label}</small>}
                 </button>
               </div>
-              <b>{fmt(q.close)}</b>
+              <b
+                title={
+                  item.active ? t('monitor.quoteAt', { time: q.time }) : t('monitor.close', { date: q.time })
+                }
+              >
+                {fmt(q.close)}
+              </b>
               <b className={COLOR(move)}>{pct(move)}</b>
               <div className="hub-spark">
                 <Trend stock={s} />
               </div>
               <span>
-                <span className={'watch-note ' + key}>{t('guide.' + key)}</span>
+                <span className={'watch-note' + (item.hits.length ? ' active' : '')}>{item.label}</span>
               </span>
               <button
                 aria-label={t('guide.openStock', { name: s.name })}
@@ -346,7 +348,9 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
             </div>
           )
         })}
-        {!rows.length && <p className="hint">{t(only ? 'guide.favoritesEmpty' : 'list.empty')}</p>}
+        {!rows.length && (
+          <p className="hint">{t(only && !favorites.length ? 'guide.favoritesEmpty' : 'list.empty')}</p>
+        )}
       </div>
     </section>
   )
@@ -374,7 +378,7 @@ export function Home(props: HomeProps) {
           </button>
         </div>
       </div>
-      <Brief stocks={stocks} now={now} />
+      <Brief stocks={stocks} now={now} thresholds={props.thresholds} />
       <Lesson />
       <WatchTable {...props} />
       <NewsFeed items={news} today={time.slice(0, 10)} more={() => page('news')} />
