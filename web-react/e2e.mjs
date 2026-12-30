@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { verifyFavorites, verifyAlertHistory } from './watch-flows.mjs'
 
 const api = fileURLToPath(new URL('../api-python/', import.meta.url))
 const python =
@@ -435,6 +436,145 @@ try {
     .getByText(/卖出 合成甲/)
     .waitFor()
   await timed.context().close()
+  // Two independent buys in one symbol, priced only from synthetic snapshots.
+  const plans = await setup(1440, 1000)
+  await plans.clock.setFixedTime(new Date('2026-02-10T10:00:00+08:00'))
+  let practice = liveRow('SIM-P', '模拟晨光', '10:00:00')
+  await plans.route('**/api/v1/markets', (route) =>
+    route.fulfill({
+      json: { code: 0, requestId: 'f'.repeat(32), data: { mode: 'live', news: [], stocks: [practice] } },
+    }),
+  )
+  await plans.goto(url + '#paper')
+  const orders = plans.locator('.paper-form')
+  const lots = plans.locator('.plan-item')
+  const board = plans.locator('.holding-plans')
+  const quantity = orders.getByLabel('数量（股）')
+  const buyLot = async (shares, reason, days, risk) => {
+    await quantity.fill(String(shares))
+    for (const [field, value] of Object.entries({
+      reason,
+      invalid: '如果走势不再延续，重新观察',
+      days,
+      risk,
+    })) {
+      await orders.locator('[name="' + field + '"]').fill(String(value))
+    }
+    await button(orders, '确认模拟买入').click()
+    await plans.locator('.paper-log').getByText(new RegExp(reason)).waitFor()
+  }
+  await buyLot(300, '观察前一天的上涨能否延续', 1, 20)
+  await buyLot(100, '单独跟踪第二笔买入', 3, 40)
+  assert.equal(await lots.count(), 2)
+  await lots.first().getByText('还有 1 天到期').waitFor()
+  await plans.clock.setFixedTime(new Date('2026-02-11T10:00:00+08:00'))
+  practice = { ...practice, quote: { ...practice.quote, time: '2026-02-11 10:00:00', close: 20.95 } }
+  await button(plans, '刷新行情').click()
+  await lots.first().getByText('今天到期').waitFor()
+  await lots.first().getByText('已达亏损预算').waitFor()
+  await board.getByText('1 笔需复盘').waitFor()
+  await board.getByLabel('只看需复盘').check()
+  assert.equal(await lots.count(), 1)
+  await board.getByLabel('只看需复盘').uncheck()
+  await button(plans, '看盘首页').click()
+  await plans.locator('.plan-notice').getByText('1 笔需复盘').waitFor()
+  await button(plans, '查看持仓计划').click()
+  await lots.nth(1).getByText('还有 2 天到期').waitFor()
+  practice = { ...practice, quote: { ...practice.quote, close: 20.8 } }
+  await button(plans, '刷新行情').click()
+  await lots.first().getByText('超出预算 45.00 元').waitFor()
+  await button(orders, '模拟卖出').click()
+  await quantity.fill('100')
+  await button(orders, '确认模拟卖出').click()
+  await lots
+    .first()
+    .getByText(/剩余 200 \/ 300 股/)
+    .waitFor()
+  await lots.first().getByText('浮动盈亏 -43.33 元').waitFor()
+  await lots.first().getByText('超出预算 23.33 元').waitFor()
+  await lots
+    .nth(1)
+    .getByText(/剩余 100 \/ 100 股/)
+    .waitFor()
+  await plans.reload()
+  await lots.first().getByText('超出预算 23.33 元').waitFor()
+  await lots.first().locator('summary').press('Enter')
+  await lots
+    .first()
+    .getByText(/观察前一天的上涨能否延续/)
+    .waitFor()
+  await lots
+    .first()
+    .getByText(/剩余成本 4203.33 元/)
+    .waitFor()
+  await lots.first().getByText('收起计划').waitFor()
+  await plans.locator('#plan-title').click()
+  await plans.evaluate(() => window.scrollTo(0, 0))
+  await shot(plans, 'holding-plans')
+  for (const width of [390, 320]) {
+    await plans.setViewportSize({ width, height: 860 })
+    await board.evaluate((el) => el.scrollIntoView())
+    assert.ok(await board.locator('.plan-list').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+    await shot(plans, 'holding-plans-' + width)
+  }
+  await plans.setViewportSize({ width: 1280, height: 900 })
+  await plans.clock.setFixedTime(new Date('2026-02-11T10:03:01+08:00'))
+  await plans.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await lots.first().getByText('浮动盈亏暂不可算').waitFor()
+  await lots.first().getByText('今天到期').waitFor()
+  assert.equal(await board.getByText(/超出预算/).count(), 0)
+  assert.equal(await plans.locator('.paper-log article').count(), 3)
+  practice = { ...practice, quote: { ...practice.quote, time: '2026-02-11 10:03:01' } }
+  await button(plans, '刷新行情').click()
+  await lots.first().getByText('超出预算 23.33 元').waitFor()
+  await button(orders, '模拟卖出').click()
+  await quantity.fill('300')
+  await button(orders, '确认模拟卖出').click()
+  await board.waitFor({ state: 'detached' })
+  assert.equal(await plans.locator('.paper-log article').count(), 4)
+  await button(plans, '看盘首页').click()
+  await plans.locator('.hub-list').waitFor()
+  assert.equal(await plans.locator('.plan-notice').count(), 0)
+  await plans.context().close()
+  // Memory-only exercises must survive navigation and use simulated time on failures.
+  const session = await setup(1150, 880)
+  await session.clock.setFixedTime(new Date('2031-06-02T10:00:00+08:00'))
+  await session.addInitScript(() => {
+    Storage.prototype.getItem = () => {
+      throw new DOMException('disabled', 'SecurityError')
+    }
+    Storage.prototype.setItem = () => {
+      throw new DOMException('disabled', 'SecurityError')
+    }
+  })
+  await session.goto(url + '#paper')
+  await session.getByText(/浏览器未允许保存本地记录/).waitFor()
+  for (const [field, value] of Object.entries({
+    reason: '练习临时账本',
+    invalid: '模拟量能变化',
+    days: '2',
+    risk: '1',
+  })) {
+    await session.locator('[name="' + field + '"]').fill(value)
+  }
+  await button(session, '确认模拟买入').click()
+  const memoryLot = session.locator('.plan-item')
+  await memoryLot.getByText('超出预算 4.00 元').waitFor()
+  await button(session, '看盘首页').click()
+  await button(session, '查看持仓计划').click()
+  await memoryLot.getByText('还有 2 天到期').waitFor()
+  await session.route('**/api/v1/markets', (route) =>
+    route.fulfill({
+      json: { code: 50001, requestId: 'a'.repeat(32), data: null },
+    }),
+  )
+  await session.locator('.icon.refresh').click()
+  await memoryLot.getByText('浮动盈亏暂不可算').waitFor()
+  await memoryLot.getByText('还有 2 天到期').waitFor()
+  await session.locator('.holding-plans').getByLabel('只看需复盘').check()
+  await session.getByText(/暂时没有已确认的提醒/).waitFor()
+  assert.equal(await session.locator('.paper-log article').count(), 1)
+  await session.context().close()
   const training = await setup(1440, 1000)
   await training.goto(url + '#picks')
   await training.getByText('已保存 1 份原始名单').waitFor()
@@ -574,6 +714,8 @@ try {
     await button(history, '查看日线').click()
     await history.getByRole('heading', { name: '000003.SZ' }).waitFor()
   }
+  await verifyFavorites({ setup, url, shot })
+  await verifyAlertHistory({ setup, url, shot })
   assert.deepEqual(failures, [])
   console.log('Synthetic browser flows passed. Archive fixture:', !!fixture)
 } finally {

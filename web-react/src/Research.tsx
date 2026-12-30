@@ -17,13 +17,14 @@ import { FRAME } from './feed'
 import { rankStocks, type RankingResult } from './ranking'
 import { StockChart } from './StockChart'
 import { fmt, pct, snapshotFresh, COLOR, type Flash, type Thresholds } from './market'
-import { monitorRow } from './monitor'
+import { monitorRow, type IsMuted } from './monitor'
 import { Term } from './Guide'
 import type { Stock } from './types'
 interface Props {
   stocks: Stock[]
   stock: Stock
   thresholds: Thresholds
+  isMuted: IsMuted
   select: (s: string) => void
   items: Flash[]
   now: number
@@ -223,6 +224,7 @@ function ModelCard({ ranking, code }: { ranking: RankingResult; code: string }) 
 }
 export function Research({
   thresholds,
+  isMuted,
   stocks,
   stock,
   items,
@@ -237,7 +239,7 @@ export function Research({
 }: Props) {
   const [financial, change] = useState(false)
   const fresh = snapshotFresh(stock, now)
-  const { reasons } = monitorRow(stock, thresholds, now)
+  const { reasons } = monitorRow(stock, thresholds, now, isMuted)
   const { q, openMove, move } = analyzeStock(stock)
   const news = related(stock, items)
   const ranking = useMemo(() => rankStocks(stocks), [stocks])

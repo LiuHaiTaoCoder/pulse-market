@@ -25,6 +25,8 @@ import { FactorSummary, FactorTable, Settings } from './Factors'
 import { Reports } from './Reports'
 import { DailyRecords } from './DailyRecords'
 import { useDailyRecords } from './use-daily-records'
+import { useFavorites } from './favorites'
+import { useAlertHistory } from './alert-history'
 import { Archive } from './Archive'
 import { deduplicate, DEFAULTS, latest, visibleStocks, type Thresholds } from './market'
 import { MissingStock } from './MissingStock'
@@ -32,7 +34,7 @@ import type { Market } from './types'
 import { Home } from './Home'
 import { Research } from './Research'
 import { Glossary } from './Guide'
-import { PaperDesk } from './PaperDesk'
+import { PaperDesk, PaperNotice, usePaperStore } from './PaperDesk'
 import { Replay } from './Replay'
 import './styles.css'
 import './desk.css'
@@ -121,19 +123,22 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
   const records = useDailyRecords(market, now, failed || loading)
   const offline = market.warnings?.includes('history_offline') ?? false
   const monitoring = failed || offline ? Infinity : now
-  const stocks = useMemo(() => visibleStocks(market.stocks, monitoring), [market.stocks, monitoring])
-  const paused = stocks.filter((s) => !s.quote).length
-  const [code, select] = useState(stocks[0]!.code),
-    [stars, star] = useState<string[]>([])
+  const accountStore = usePaperStore(demo)
+  const paperProps = { accountStore, now: loading ? Infinity : monitoring, calendarNow: now }
+  const visible = useMemo(() => visibleStocks(market.stocks, monitoring), [market.stocks, monitoring])
+  const favorites = useFavorites(demo)
+  const { stars, toggle } = favorites
   const [settings, show] = useState(false),
     [thresholds, set] = useState(readSettings)
+  const history = useAlertHistory(visible, thresholds, monitoring, demo)
+  const stocks = history.stocks
+  const paused = stocks.filter((s) => !s.quote).length
+  const [code, select] = useState(stocks[0]!.code)
   const [screen, showScreen] = useState(false),
     [dictionary, open] = useState(false),
     [pro, prefer] = useState(readPro)
   const professional = page === 'market' || (page !== 'study' && pro)
   const current = stocks.find((s) => s.code === code)
-  const toggle = (value: string) =>
-    star((old) => (old.includes(value) ? old.filter((v) => v !== value) : [...old, value]))
   const favorite = { starred: stars.includes(code), toggle: () => toggle(code) }
   const route = professional ? 'market' : 'study'
   const choose = (value: string) => {
@@ -258,12 +263,15 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         {!current && (page === 'study' || page === 'market') && (
           <MissingStock code={code} stocks={stocks} choose={select} />
         )}
+        {page === 'home' && <PaperNotice stocks={stocks} {...paperProps} open={() => navigate('paper')} />}
         {page === 'home' && (
           <Home
             stocks={stocks}
             news={items}
             now={monitoring}
             favorites={stars}
+            collection={favorites}
+            isMuted={history.isMuted}
             star={toggle}
             page={navigate}
             thresholds={thresholds}
@@ -273,6 +281,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         )}
         {page === 'study' && current && (
           <Research
+            isMuted={history.isMuted}
             stocks={stocks}
             stock={current}
             thresholds={thresholds}
@@ -292,6 +301,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             <div className="center">
               <StockChart stock={current} demo={demo} {...favorite} now={monitoring} />
               <FactorSummary
+                history={history}
                 stock={current}
                 thresholds={thresholds}
                 now={monitoring}
@@ -303,6 +313,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         )}
         {(page === 'factors' || page === 'alerts') && (
           <FactorTable
+            history={history}
             novice={!professional}
             only={page === 'alerts'}
             filter={(only) => navigate(only ? 'alerts' : 'factors')}
@@ -357,7 +368,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             stocks={stocks}
             selected={code}
             demo={demo}
-            now={loading ? Infinity : monitoring}
+            {...paperProps}
             day={day}
             advance={advance}
             select={select}

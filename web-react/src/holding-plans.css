@@ -1,0 +1,189 @@
+.plan-notice,
+.holding-plans .panel-head,
+.plan-notice strong,
+.plan-notice button,
+.holding-plans label,
+.plan-action > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-notice,
+.holding-plans .panel-head {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+.plan-notice {
+  margin: 0 auto var(--space);
+  padding: 12px var(--pad);
+  max-width: 1500px;
+  border: 1px solid #f0dbb6;
+  border-radius: var(--radius);
+  color: #864408;
+  background: #fffbf2;
+}
+
+.plan-notice button,
+.holding-plans label {
+  margin-left: auto;
+  cursor: pointer;
+}
+
+.holding-plans .panel-head {
+  justify-content: flex-start;
+}
+
+.holding-plans label input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+}
+
+.holding-plans [role='status'] {
+  color: #924308;
+}
+
+.plan-scroll {
+  max-height: 380px;
+  overflow: auto;
+}
+
+.plan-item {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.plan-item summary {
+  display: grid;
+  grid-template-columns: 1.18fr 0.84fr 1fr 0.95fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px var(--pad);
+  cursor: pointer;
+  list-style: none;
+}
+
+.plan-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.plan-item summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -3px;
+}
+
+.plan-item summary:hover,
+.plan-item[open] summary {
+  background: #f8faff;
+}
+
+.plan-item summary > span {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.plan-item summary .plan-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+}
+
+.plan-item strong {
+  font-size: 14px;
+}
+
+.plan-item small,
+.holding-plans .panel-head small,
+.plan-note,
+.plan-details {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+.plan-action > span {
+  color: #294cbf;
+}
+
+.plan-item[open] .plan-action svg {
+  transform: rotate(180deg);
+}
+
+.plan-item[open] .plan-open,
+.plan-item:not([open]) .plan-close {
+  display: none;
+}
+
+.plan-flag,
+.plan-wait {
+  line-height: 1.6;
+  border-radius: 5px;
+  padding: 1px 7px;
+  background: #fff0d8;
+  color: #904000;
+}
+
+.plan-wait {
+  background: var(--bg);
+  color: var(--soft);
+}
+
+.plan-loss {
+  color: #007354;
+}
+
+.plan-gain {
+  color: #c12b38;
+}
+
+.plan-details {
+  margin: 0 var(--pad) 14px;
+  padding: 13px 16px;
+  background: var(--bg);
+  border-left: 3px solid #b2c4fc;
+  line-height: 1.9;
+}
+
+.plan-note {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 10px var(--pad);
+}
+
+@media (width <= 740px) {
+  .plan-scroll {
+    max-height: 460px;
+  }
+
+  .plan-item summary {
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    gap: 10px;
+  }
+
+  .plan-stock,
+  .plan-action {
+    grid-column: 1/-1;
+  }
+
+  .plan-item summary .plan-action {
+    justify-content: space-between;
+  }
+
+  .plan-action > span {
+    margin-left: auto;
+  }
+
+  .holding-plans .panel-head [role='status']:not(:empty) {
+    order: 1;
+    width: 100%;
+  }
+}

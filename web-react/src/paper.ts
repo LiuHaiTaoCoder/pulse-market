@@ -62,9 +62,24 @@ export interface Position {
   marketValue: number | null
   unrealized: number | null
 }
+export interface HoldingPlan {
+  id: number
+  code: string
+  name: string
+  time: string
+  initialShares: number
+  shares: number
+  cost: number
+  unrealized: number | null
+  plan: Plan
+  heldDays: number | null
+  dueDate: string
+  atRisk: boolean | null
+}
 export interface Summary {
   cash: number
   positions: Position[]
+  plans: HoldingPlan[]
   marketValue: number | null
   equity: number | null
   unrealized: number | null
@@ -76,6 +91,7 @@ type TradeError = 'quote' | 'time' | 'shares' | 'plan' | 'cash' | 'available' | 
 export type TradeResult = { ok: true; book: Ledger } | { ok: false; error: TradeError }
 type Order = Pick<Trade, 'time' | 'code' | 'name' | 'side' | 'shares' | 'price' | 'plan'>
 interface Lot {
+  buyId: number
   day: string
   shares: number
   cost: number
@@ -153,7 +169,7 @@ function applyOrder(account: Account, order: Order): TradeError | undefined {
   if (!Number.isSafeInteger(cash) || !Number.isSafeInteger(account.fees + fee)) return 'limit'
   let realized = 0
   if (buying) {
-    holding.lots.push({ day, shares, cost: amount + fee })
+    holding.lots.push({ buyId: account.trades.length + 1, day, shares, cost: amount + fee })
     account.holdings.set(code, holding)
   } else {
     realized = amount - fee - releaseCost(holding.lots, shares)
@@ -218,19 +234,57 @@ export function trade(
   return error ? { ok: false, error } : { ok: true, book: seal(account.trades) }
 }
 
-export function summary(book: Ledger, stocks: readonly Stock[], now: number): Summary {
-  const { cash, fees, realized, holdings } = replay(book.trades)
-  const clock = new Date(now + 8 * 3600000)
+const DAY_MS = 86400000
+const BEIJING_OFFSET = 8 * 3600000
+
+function holdingPlan(lot: Lot, buy: Trade, price: number | null, calendarNow: number): HoldingPlan {
+  const { id, code, name, time, plan } = buy
+  if (!plan) throw new Error('invalid-ledger')
+  const start = Date.parse(lot.day)
+  const heldDays =
+    Number.isFinite(calendarNow) && calendarNow >= Date.parse(time.replace(' ', 'T') + '+08:00')
+      ? Math.floor((calendarNow + BEIJING_OFFSET - start) / DAY_MS)
+      : null
+  const unrealized = price === null ? null : price * lot.shares - lot.cost
+  return {
+    id,
+    code,
+    name,
+    time,
+    plan,
+    initialShares: buy.shares,
+    shares: lot.shares,
+    cost: lot.cost,
+    unrealized,
+    heldDays,
+    dueDate: new Date(start + plan.days * DAY_MS).toISOString().slice(0, 10),
+    atRisk: unrealized === null ? null : unrealized <= -plan.maxLoss,
+  }
+}
+
+export function summary(book: Ledger, stocks: readonly Stock[], now: number, calendarNow = now): Summary {
+  const { cash, fees, realized, holdings, trades } = replay(book.trades)
+  const clock = new Date(now + BEIJING_OFFSET)
   const day = Number.isFinite(clock.valueOf()) ? clock.toISOString().slice(0, 10) : ''
-  const lastExecution = book.trades.at(-1)?.time ?? ''
+  // Different symbols can have fresh quotes a few seconds apart. Only require
+  // the quote to cover this holding's last fill, while guarding a clock rewind.
+  const latest = trades.at(-1)
+  const rewound = latest && calendarNow < Date.parse(latest.time.replace(' ', 'T') + '+08:00')
+  const lastByCode = new Map(trades.map((row) => [row.code, row.time]))
   const positions: Position[] = []
+  const plans: HoldingPlan[] = []
   let marketValue: number | null = 0
   for (const [code, { name, lots }] of holdings) {
     const shares = lots.reduce((sum, lot) => sum + lot.shares, 0)
     const cost = lots.reduce((sum, lot) => sum + lot.cost, 0)
     const stock = stocks.find((s) => s.code === code)
-    const price = stock?.quote && stock.quote.time >= lastExecution ? currentPrice(stock, now) : null
+    const price =
+      !rewound && stock?.quote && stock.quote.time >= lastByCode.get(code)! ? currentPrice(stock, now) : null
     const value = price !== null && Number.isSafeInteger(price * shares) ? price * shares : null
+    // Reuse the exact FIFO remainders used for both the position and realized P&L.
+    for (const lot of lots) {
+      plans.push(holdingPlan(lot, trades[lot.buyId - 1]!, value === null ? null : price, calendarNow))
+    }
     positions.push({
       code,
       name,
@@ -251,6 +305,7 @@ export function summary(book: Ledger, stocks: readonly Stock[], now: number): Su
     fees,
     realized,
     positions,
+    plans,
     marketValue,
     equity,
     profit,

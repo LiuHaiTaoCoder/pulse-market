@@ -26,6 +26,8 @@ import {
   type Thresholds,
 } from './market'
 import { monitorRow } from './monitor'
+import { FavoritesPanel } from './FavoritesPanel'
+import type { FavoriteCollection } from './favorites'
 import { Trend } from './Watchlist'
 import { NewsFeed } from './NewsFeed'
 import { Lesson } from './Guide'
@@ -38,6 +40,8 @@ interface HomeProps {
   now: number
   thresholds: Thresholds
   favorites: string[]
+  collection: FavoriteCollection
+  isMuted: (code: string, key: keyof Thresholds) => boolean
   star: (code: string) => void
   study: (code: string) => void
   page: (route: string) => void
@@ -237,18 +241,31 @@ function Brief({ stocks, now, thresholds }: Pick<HomeProps, 'stocks' | 'now' | '
   )
 }
 
-function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: HomeProps) {
-  const [only, filter] = useState(false),
+function WatchTable({
+  stocks,
+  now,
+  thresholds,
+  favorites,
+  collection,
+  isMuted,
+  star,
+  study,
+  page,
+}: HomeProps) {
+  const [selected, filter] = useState('all'),
     [query, search] = useState(''),
     [order, sort] = useState(0)
+  const group = collection.groups.find((g) => String(g.id) === selected)
+  const scope = group || selected === 'stars' ? selected : 'all'
+  const only = scope !== 'all'
   const all = stocks.map((s) => {
-    const item = monitorRow(s, thresholds, now)
+    const item = monitorRow(s, thresholds, now, isMuted)
     return { s, q: item.quote, move: item.values.rise, item }
   })
   const rows = all
     .filter(
       ({ s }) =>
-        (!only || favorites.includes(s.code)) &&
+        (!only || (group?.codes ?? favorites).includes(s.code)) &&
         (s.name + s.code).toUpperCase().includes(query.toUpperCase().trim()),
     )
     .sort((a, b) => compareWatchRows(a, b, order))
@@ -284,12 +301,13 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
             className={'icon ' + (only ? 'star' : '')}
             aria-label={t(only ? 'list.all' : 'list.star')}
             aria-pressed={only}
-            onClick={() => filter(!only)}
+            onClick={() => filter(only ? 'all' : 'stars')}
           >
             <Star size={17} fill={only ? 'currentColor' : 'none'} />
           </button>
         </div>
       </div>
+      <FavoritesPanel collection={collection} stocks={stocks} scope={scope} filter={filter} />
       <div className="home-row col-head">
         <span>{t('guide.stock')}</span>
         <span>{t('monitor.latest')}</span>
@@ -349,7 +367,15 @@ function WatchTable({ stocks, now, thresholds, favorites, star, study, page }: H
           )
         })}
         {!rows.length && (
-          <p className="hint">{t(only && !favorites.length ? 'guide.favoritesEmpty' : 'list.empty')}</p>
+          <p className="hint">
+            {t(
+              group && !group.codes.length
+                ? 'favorites.empty'
+                : only && !favorites.length
+                  ? 'guide.favoritesEmpty'
+                  : 'list.empty',
+            )}
+          </p>
         )}
       </div>
     </section>
