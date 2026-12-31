@@ -26,6 +26,73 @@
   background: #fffbf2;
 }
 
+.plan-watching {
+  background: #f7faff;
+  border-color: #dbe6fa;
+  color: #284998;
+}
+
+.plan-intro,
+.plan-tools,
+.plan-example-bar,
+.plan-example-bar [role='group'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plan-intro,
+.plan-example-bar {
+  padding: 16px var(--pad);
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.plan-intro > div:first-child {
+  flex: 1 1 410px;
+}
+
+.plan-intro h2 {
+  flex-wrap: wrap;
+}
+
+.plan-intro small,
+.plan-intro p {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.plan-intro p {
+  margin-top: 6px;
+  line-height: 1.7;
+}
+
+.plan-example-bar {
+  background: #f4f8ff;
+  border-top: 1px solid #e0e9fa;
+  color: #294a97;
+  padding-block: 10px;
+  font-size: 13px;
+}
+
+.plan-example-bar button {
+  color: var(--soft);
+  padding: 6px 10px;
+  border-radius: 7px;
+}
+
+.plan-example-bar button[aria-pressed='true'] {
+  background: #254fcb;
+  color: white;
+  font-weight: 600;
+}
+
+.plan-example .plan-note {
+  font-size: 13px;
+}
+
 .plan-notice button,
 .holding-plans label {
   margin-left: auto;
@@ -160,6 +227,16 @@
 }
 
 @media (width <= 740px) {
+  .plan-tools .btn,
+  .plan-example-bar button {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+
+  .plan-example-bar [role='group'] {
+    gap: 2px;
+  }
+
   .plan-scroll {
     max-height: 460px;
   }
