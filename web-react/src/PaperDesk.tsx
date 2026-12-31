@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { NotebookPen, Wallet, FastForward, ClipboardList, ArrowRight } from 'lucide-react'
 import { t } from './i18n'
 import { Term } from './Guide'
-import { HoldingPlans, PlanNotice } from './HoldingPlans'
+import { EmptyPlans, HoldingPlans, PlanNotice } from './HoldingPlans'
 import {
   trade,
   currentPrice,
@@ -198,6 +198,7 @@ export function PaperDesk(props: Props) {
   const { stocks, selected, demo, day, advance, now, select, study } = props
   const { key, store, update } = props.accountStore
   const [side, mode] = useState<Trade['side']>('buy')
+  const reasonInput = useRef<HTMLTextAreaElement>(null)
   const [count, setCount] = useState('100')
   const [message, notice] = useState(''),
     [error, warn] = useState('')
@@ -323,7 +324,21 @@ export function PaperDesk(props: Props) {
           {t(book ? 'paper.memory' : 'paper.invalidBook')}
         </div>
       )}
-      {account.plans.length > 0 && <HoldingPlans plans={account.plans} />}
+      {book &&
+        (account.plans.length > 0 ? (
+          <HoldingPlans plans={account.plans} />
+        ) : (
+          <EmptyPlans
+            onStart={
+              buying
+                ? () => {
+                    reasonInput.current?.focus({ preventScroll: true })
+                    reasonInput.current?.scrollIntoView({ block: 'center' })
+                  }
+                : null
+            }
+          />
+        ))}
       <div className="paper-grid">
         <section className="panel paper-form">
           <header className="panel-head">
@@ -391,6 +406,7 @@ export function PaperDesk(props: Props) {
                 <label>
                   {t('paper.reason')}
                   <textarea
+                    ref={reasonInput}
                     name="reason"
                     rows={2}
                     maxLength={500}
