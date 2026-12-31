@@ -4,6 +4,8 @@
 
 ## 运行
 
+东财掘金账户同步默认关闭。运行 `python api-python/server.py --broker demo` 可用虚构数据体验独立账户页。只读策略的适配范围、两类本机口令、配置和停止方式见[东财掘金说明](../docs/eastmoney.md)。
+
 先构建 `web-react`，确保存在 `web-react/dist/index.html`。以下命令从项目根目录（含 `web-react` 和 `api-python` 的目录）运行。
 
 ```powershell

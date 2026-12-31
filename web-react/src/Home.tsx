@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Activity,
   ChartNoAxesCombined,
+  Landmark,
   X,
 } from 'lucide-react'
 import { overview, poolCurve } from './insights'
@@ -396,6 +397,10 @@ export function Home(props: HomeProps) {
           <button onClick={help}>
             <BookOpen size={16} />
             {t('guide.word')}
+          </button>
+          <button className="btn open-account" onClick={() => page('account')}>
+            <Landmark size={15} aria-hidden="true" />
+            {t('broker.entry')}
           </button>
           <button className="btn primary-btn" onClick={() => page('market')}>
             <ChartNoAxesCombined size={16} />

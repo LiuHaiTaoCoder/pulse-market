@@ -1,0 +1,132 @@
+openapi: 3.1.0
+info:
+  title: Pulse Market local account snapshots
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:8765/api/v1
+paths:
+  /broker-status:
+    get:
+      operationId: getBrokerMode
+      responses:
+        '200':
+          description: Current mode only
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        type: object
+                        required: [mode]
+                        additionalProperties: false
+                        properties:
+                          mode: {enum: [off, demo, emquant]}
+        default: {$ref: '#/components/responses/Error'}
+  /broker-snapshots:
+    get:
+      operationId: readAccountSnapshot
+      description: Viewer key required in emquant mode. No key required in demo mode. Disabled in off mode.
+      security:
+        - Viewer: []
+        - {}
+      parameters:
+        - in: header
+          name: X-Pulse-Client
+          required: true
+          schema: {const: dashboard}
+      responses:
+        '200':
+          description: Most recent complete snapshot, valid for 90 seconds from asOf
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        allOf:
+                          - $ref: '#/components/schemas/Snapshot'
+                          - required: [mode]
+                            properties:
+                              mode: {enum: [demo, emquant]}
+                        unevaluatedProperties: false
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: receiveAccountSnapshot
+      description: Only the local non-browser bridge in emquant mode. Maximum body size 256 KiB.
+      security:
+        - Bridge: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Snapshot'
+              unevaluatedProperties: false
+      responses:
+        '200':
+          description: Snapshot accepted without echoing any portfolio data
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data: {type: 'null'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    Viewer: {type: http, scheme: bearer}
+    Bridge: {type: http, scheme: bearer}
+  responses:
+    Error:
+      description: Rejected, unavailable or expired. Code is the HTTP status multiplied by 100.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - properties:
+                  code: {type: integer, minimum: 40000}
+                  data: {type: 'null'}
+  schemas:
+    Envelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: integer}
+        message: {type: string}
+        data: {}
+        requestId: {type: string, pattern: '^[a-f0-9]{32}$'}
+    Success:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - properties:
+            code: {const: 0}
+    Snapshot:
+      type: object
+      required: [asOf, nav, available, marketValue, positions]
+      properties:
+        asOf: {type: string, format: date-time, pattern: 'Z$'}
+        nav: {type: number, minimum: 0, maximum: 1000000000000000}
+        available: {type: number, minimum: 0, maximum: 1000000000000000}
+        marketValue: {type: [number, 'null'], minimum: 0, maximum: 1000000000000000}
+        positions:
+          type: array
+          maxItems: 1000
+          description: One row per symbol. Reject an empty set when marketValue is positive.
+          items:
+            type: object
+            additionalProperties: false
+            required: [symbol, volume, availableNow, vwap, price, fpnl]
+            properties:
+              symbol: {type: string, pattern: '^(SHSE\.6[0-9]{5}|SZSE\.[03][0-9]{5}|BJSE\.[489][0-9]{5})$'}
+              volume: {type: integer, minimum: 1, maximum: 1000000000000000}
+              availableNow: {type: [integer, 'null'], minimum: 0, description: Cannot exceed volume}
+              vwap: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000000000000000}
+              price: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000000000000000}
+              fpnl: {type: [number, 'null'], minimum: -1000000000000000, maximum: 1000000000000000}
