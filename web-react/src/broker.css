@@ -1,0 +1,266 @@
+.broker {
+  max-width: 1440px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  overflow-wrap: anywhere;
+}
+
+.broker-head,
+.broker-bar,
+.broker-time,
+.broker-time time,
+.broker-controls,
+.broker-bar strong,
+.broker-error,
+.broker-private form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.broker-head,
+.broker-time,
+.broker-error {
+  justify-content: space-between;
+}
+
+.broker-head p,
+.broker-bar,
+.broker-time,
+.broker-private p,
+.broker-positions header span,
+.broker-empty,
+.broker-foot {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.broker-head p {
+  margin-top: 5px;
+}
+
+.broker-bar,
+.broker-error {
+  padding: 12px var(--pad);
+  border-radius: var(--radius);
+}
+
+.broker-bar {
+  background: var(--tint);
+}
+
+.broker-bar strong {
+  border-radius: 6px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+
+.broker-demo {
+  background: #ffeed2;
+  color: #854208;
+}
+
+.broker-connected {
+  background: #d8e4ff;
+  color: #213d99;
+}
+
+.broker-error {
+  background: #fff0dc;
+  color: #8b3b08;
+}
+
+.broker-controls {
+  margin-left: auto;
+}
+
+.broker .btn {
+  min-height: 36px;
+}
+
+.broker-private {
+  padding: clamp(20px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.broker-private form {
+  align-items: flex-end;
+  max-width: 525px;
+}
+
+.broker-private label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.broker-private input,
+.broker-private code {
+  border-radius: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.broker-private code {
+  display: block;
+  background: var(--bg);
+  width: fit-content;
+}
+
+.broker-funds dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding-block: var(--pad);
+}
+
+.broker-funds dl > div {
+  padding-inline: var(--pad);
+}
+
+.broker-funds dl > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.broker-funds dt,
+.broker-funds dd small {
+  color: var(--soft);
+}
+
+.broker-funds dd {
+  margin: 5px 0 0;
+  font-weight: 650;
+  font-size: clamp(21px, 2vw, 29px);
+}
+
+.broker-funds dl > div:first-child dd {
+  color: #284ecc;
+}
+
+.broker-time,
+.broker-foot,
+.broker-empty {
+  padding: 12px var(--pad);
+  border-top: 1px solid var(--line);
+}
+
+.broker-time {
+  background: #f9fbff;
+}
+
+.broker-time time {
+  font-size: 12px;
+  flex-wrap: nowrap;
+}
+
+.broker-positions table {
+  white-space: normal;
+  table-layout: fixed;
+}
+
+.broker-positions th,
+.broker-positions td {
+  padding-inline: clamp(8px, 1.4vw, 21px);
+}
+
+.broker-positions th[scope='row'] {
+  background: transparent;
+  font-weight: 650;
+  color: var(--ink);
+  text-align: left;
+}
+
+.broker-gain {
+  color: #bc2936;
+}
+
+.broker-loss {
+  color: #007556;
+}
+
+.broker-empty {
+  text-align: center;
+  padding-block: 40px;
+}
+
+@media (width <= 800px) {
+  .broker-controls {
+    margin-left: 0;
+  }
+
+  .broker-funds dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+
+  .broker-funds dl > div:first-child {
+    grid-column: 1/-1;
+  }
+
+  .broker-funds dl > div:nth-child(2) {
+    border-left: none;
+  }
+
+  .broker-funds dd {
+    font-size: 18px;
+  }
+
+  .broker-funds dl > div:first-child dd {
+    font-size: 25px;
+  }
+
+  .broker-positions table,
+  .broker-positions tbody {
+    display: block;
+  }
+
+  .broker-positions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .broker-positions tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+    padding: var(--pad);
+    border-top: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .broker-positions tbody th,
+  .broker-positions tbody td {
+    min-width: 0;
+    padding: 0;
+    border: none;
+    text-align: left;
+  }
+
+  .broker-positions th[scope='row'] {
+    font-size: 15px;
+    grid-column: 1/-1;
+  }
+
+  .broker-positions td::before {
+    display: block;
+    color: var(--soft);
+    font-size: 12px;
+    content: attr(data-label);
+    margin-bottom: 3px;
+  }
+
+  .broker-positions td:last-child {
+    grid-column: 1/-1;
+  }
+}

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
 
+from broker import Broker, MAX_BODY, SNAPSHOTS, STATUS
 from hithink import Feed
 from history_store import local_file
 from transport import Payload, UpstreamFailure
@@ -33,11 +34,15 @@ class ArchiveReader(Protocol):
 
 class DashboardServer(ThreadingHTTPServer):
     def __init__(self, port: int, feed: Feed | None, dist: Path = DIST,
-                 archive: ArchiveReader | None = None) -> None:
+                 archive: ArchiveReader | None = None, broker: Broker | None = None) -> None:
+        self.broker = broker or Broker()
         self.feed = feed
         self.archive = archive
         self.dist = dist.resolve()
         super().__init__((HOST, port), Handler)
+
+    def service_actions(self) -> None:
+        self.broker.expire()
 
     def handle_error(self, request, client_address) -> None:
         # A broken socket must not print the request or a stack trace.
@@ -69,7 +74,9 @@ class Handler(BaseHTTPRequestHandler):
             "frame-ancestors 'none'; form-action 'none'",
         )
         if status == 405:
-            self.send_header("Allow", "GET, HEAD")
+            self.send_header("Allow", "GET, POST" if self.path == SNAPSHOTS else "GET, HEAD")
+        if status == 401:
+            self.send_header("WWW-Authenticate", 'Bearer realm="pulse-local"')
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
@@ -113,6 +120,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._local():
             return self._json(403, "Local requests only")
+        if self.path == STATUS:
+            return self._json(200, "OK", {"mode": self.server.broker.mode})
+        if self.path == SNAPSHOTS:
+            if self.command != "GET":
+                return self._json(405, "Method not allowed")
+            if self.headers.get_all("X-Pulse-Client", []) != ["dashboard"]:
+                return self._json(403, "Local dashboard only")
+            status = self._broker_auth(ingest=False)
+            if status != 200:
+                return self._json(status, "Snapshot unavailable")
+            status, data = self.server.broker.read()
+            return self._json(status, "OK" if status == 200 else "Snapshot unavailable", data)
         profile = PROFILE.fullmatch(self.path)
         if profile:
             feed = self.server.feed
@@ -149,10 +168,36 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def _broker_auth(self, *, ingest: bool) -> int:
+        headers = self.headers.get_all("Authorization", [])
+        return self.server.broker.authorize(headers[0] if len(headers) == 1 else "", ingest=ingest)
+
     def do_POST(self) -> None:
+        if self.path != SNAPSHOTS:
+            return self._unsupported()
+        if not self._local() or "Origin" in self.headers or "Sec-Fetch-Site" in self.headers:
+            return self._json(403, "Local bridge only")
+        status = self._broker_auth(ingest=True)
+        if status != 200:
+            return self._json(status, "Snapshot rejected")
+        if self.headers.get_content_type() != "application/json":
+            return self._json(415, "JSON required")
+        sizes = self.headers.get_all("Content-Length", [])
+        if "Transfer-Encoding" in self.headers or len(sizes) != 1 or not re.fullmatch(r"[0-9]{1,9}", sizes[0]):
+            return self._json(400, "Invalid request")
+        length = int(sizes[0])
+        if length > MAX_BODY:
+            return self._json(413, "Request too large")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            return self._json(400, "Invalid request")
+        status = self.server.broker.ingest(body)
+        self._json(status, "OK" if status == 200 else "Snapshot rejected")
+
+    def _unsupported(self) -> None:
         self._json(405, "Method not allowed")
 
-    do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_POST
+    do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _unsupported
 
 
 def main() -> None:
@@ -161,6 +206,8 @@ def main() -> None:
     parser.add_argument("--history-db", help="Optional SQLite file for --live daily bars")
     parser.add_argument("--market-db", help="Optional read-only local Financial-API marketdb")
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--broker", choices=("off", "demo", "emquant"), default="off",
+                        help="Optional read-only account view (off by default)")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Invalid port")
@@ -169,6 +216,7 @@ def main() -> None:
     if not (DIST / "index.html").is_file():
         parser.error("Build apps/web-react first")
     try:
+        broker = Broker(args.broker, os.environ if args.broker == "emquant" else None)
         if args.history_db is not None and local_file(args.history_db).is_relative_to(DIST.resolve()):
             parser.error("Keep the history database outside the web folder")
         feed = Feed.configured(os.environ, args.history_db) if args.live else None
@@ -182,9 +230,10 @@ def main() -> None:
         except (ImportError, ValueError, OSError):
             parser.error("Archive unavailable. Check local marketdb and the optional DuckDB dependency")
     try:
-        with DashboardServer(args.port, feed, archive=archive) as server:
+        with DashboardServer(args.port, feed, archive=archive, broker=broker) as server:
             mode = "live" if feed else "archive" if archive else "demo"
-            print(f"Local dashboard ({mode}) http://{HOST}:{args.port}/", flush=True)
+            print(f"Local dashboard (market={mode}, broker={broker.mode}) "
+                  f"http://{HOST}:{args.port}/", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass

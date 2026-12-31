@@ -41,6 +41,7 @@
 
 ## 验证入口
 
+- [东财掘金只读账户](eastmoney.md) 的合成测试覆盖账户隔离、两类口令的权限、异常数据拒收、过期清除和离开页面锁定。未登录真实终端。
 - [报价和时效单测](../web-react/src/market.test.ts) 覆盖 180 秒边界、单条日线和排序。
 - [提醒解释单测](../web-react/src/monitor.test.ts) 覆盖负向波动、自定义阈值与数据缺失。
 - [排名单测](../web-react/src/ranking.test.ts) 覆盖单只标的、并列和历史截止。

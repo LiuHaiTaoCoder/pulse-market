@@ -115,6 +115,28 @@
   color: var(--blue);
 }
 
+@media (width <= 900px) {
+  .hub-heading,
+  .hub-heading > div {
+    flex-wrap: wrap;
+  }
+
+  .hub-heading .open-account {
+    font-size: 12px;
+    padding: 6px 9px;
+    white-space: nowrap;
+  }
+}
+
+@media (width <= 470px) {
+  .hub-heading > div:has(.open-account) {
+    width: 100%;
+    margin: 0;
+    justify-content: space-between;
+    gap: 4px;
+  }
+}
+
 .brief {
   display: grid;
   grid-template-columns: 0.95fr 1.05fr;

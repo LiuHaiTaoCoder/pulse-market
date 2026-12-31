@@ -8,10 +8,11 @@ from pathlib import Path
 from threading import Thread
 
 from server import DashboardServer
+from broker import Broker
 
 
 def serve(stack: ExitStack, archive=None) -> int:
-    server = stack.enter_context(DashboardServer(0, None, archive=archive))
+    server = stack.enter_context(DashboardServer(0, None, archive=archive, broker=Broker("demo")))
     worker = Thread(target=server.serve_forever, daemon=True)
     worker.start()
     stack.callback(worker.join)

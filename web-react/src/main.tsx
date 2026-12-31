@@ -28,6 +28,7 @@ import { useDailyRecords } from './use-daily-records'
 import { useFavorites } from './favorites'
 import { useAlertHistory } from './alert-history'
 import { Archive } from './Archive'
+import { BrokerAccount } from './BrokerAccount'
 import { deduplicate, DEFAULTS, latest, visibleStocks, type Thresholds } from './market'
 import { MissingStock } from './MissingStock'
 import type { Market } from './types'
@@ -42,6 +43,7 @@ import './monitor.css'
 
 const ROUTES = [
   'home',
+  'account',
   'study',
   'market',
   'factors',
@@ -392,37 +394,47 @@ function App() {
   }, [])
   return (
     <>
-      {feed.failure && (
-        <div role="alert" className="warning failure">
-          <AlertCircle size={16} />
-          {t(feed.failure)} {feed.market ? t('outdated') : ''} {feed.requestId}
-          <button className="btn" disabled={feed.loading} onClick={feed.refresh}>
-            {t('retry')}
-          </button>
-        </div>
+      {page === 'account' && (
+        <main className="container">
+          <BrokerAccount back={() => navigate('home')} />
+        </main>
       )}
-      {feed.market?.mode === 'archive' ? (
-        <>
-          <div className="topbar">
-            <div className="container top-inner">
-              <Brand />
-              <span className="mode">{t('archive.name')}</span>
+      <div hidden={page === 'account'}>
+        {feed.failure && (
+          <div role="alert" className="warning failure">
+            <AlertCircle size={16} />
+            {t(feed.failure)} {feed.market ? t('outdated') : ''} {feed.requestId}
+            <button className="btn" disabled={feed.loading} onClick={feed.refresh}>
+              {t('retry')}
+            </button>
+          </div>
+        )}
+        {feed.market?.mode === 'archive' ? (
+          <>
+            <div className="topbar">
+              <div className="container top-inner">
+                <Brand />
+                <span className="mode">{t('archive.name')}</span>
+              </div>
             </div>
-          </div>
-          <main className="container">
-            <Archive />
-          </main>
-        </>
-      ) : feed.market ? (
-        <Desk key={feed.market.mode} page={page} {...feed} market={feed.market} failed={!!feed.failure} />
-      ) : (
-        feed.loading && (
-          <div className="startup">
-            <LoaderCircle className="spin" />
-            {t('loading')}
-          </div>
-        )
-      )}
+            <main className="container">
+              <button className="btn" onClick={() => navigate('account')}>
+                {t('broker.entry')}
+              </button>
+              <Archive />
+            </main>
+          </>
+        ) : feed.market ? (
+          <Desk key={feed.market.mode} page={page} {...feed} market={feed.market} failed={!!feed.failure} />
+        ) : (
+          feed.loading && (
+            <div className="startup">
+              <LoaderCircle className="spin" />
+              {t('loading')}
+            </div>
+          )
+        )}
+      </div>
     </>
   )
 }

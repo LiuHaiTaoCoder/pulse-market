@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { mkdir, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
+import { verifyBroker } from './broker-flow.mjs'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { verifyFavorites, verifyAlertHistory } from './watch-flows.mjs'
@@ -741,6 +742,7 @@ try {
   await optIn.getByText('已保存 2 份').waitFor()
   await optIn.getByText(/已核对 2 只，另有 1 只待核对/).waitFor()
   await optIn.context().close()
+  await verifyBroker({ setup, url, button, shot })
   const local = await setup(1200, 800)
   await local.context().setOffline(true)
   await local.goto(new URL('./dist/demo.html', import.meta.url).href)
@@ -751,6 +753,9 @@ try {
   await local.getByText('已保存 1 份').waitFor()
   await button(local, '下一模拟日').click()
   await local.getByText(/已核对 3 只，另有 0 只待核对/).waitFor()
+  await button(local, '看盘首页').click()
+  await button(local, '只读账户').click()
+  await local.getByText('请通过本机服务查看账户').waitFor()
   if (fixture) {
     const history = await setup(1400, 900)
     await history.goto('http://127.0.0.1:' + fixture + '/')
