@@ -16,7 +16,7 @@ import { t } from './i18n'
 import { FRAME } from './feed'
 import { rankStocks, type RankingResult } from './ranking'
 import { StockChart } from './StockChart'
-import { fmt, pct, snapshotFresh, COLOR, type Flash, type Thresholds } from './market'
+import { fmt, pct, snapshotFresh, COLOR, newsKey, type Flash, type Thresholds } from './market'
 import { monitorRow, type IsMuted } from './monitor'
 import { Term } from './Guide'
 import type { Stock } from './types'
@@ -318,7 +318,7 @@ export function Research({
               </button>
             </div>
             {news.slice(0, 4).map((item) => (
-              <article key={item.id}>
+              <article key={newsKey(item)}>
                 <small>{t('guide.newsSource', { source: item.source, time: item.time })}</small>
                 <p>{item.title}</p>
               </article>

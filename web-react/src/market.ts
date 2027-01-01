@@ -1,4 +1,5 @@
-import type { News, Stock, Bar, Quote } from './types'
+import type { Stock, Bar, Quote } from './types'
+export { classify, deduplicate, newsKey, type Direction, type Flash } from './news-rules'
 export const CHANGE = (value: number, base: number): number => (100 * (value - base)) / base
 export const COLOR = (n: number): string => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat')
 const NUM = new Intl.NumberFormat('zh-CN', {
@@ -14,40 +15,6 @@ const SIGNED = new Intl.NumberFormat('zh-CN', {
 export const fmt = (num: number): string => (Number.isFinite(num) ? NUM.format(num) : '—')
 export const signed = (num: number): string => (Number.isFinite(num) ? SIGNED.format(num) : '—')
 export const pct = (num: number): string => (Number.isFinite(num) ? signed(num) + '%' : '—')
-export type Direction = 'good' | 'bad' | 'neutral'
-export interface Flash extends News {
-  direction: Direction
-  major: boolean
-}
-export function classify(news: News): Flash {
-  const negative =
-    /减持|跌停|下调|下滑|预亏|处罚|立案|违约|裁员|制裁|亏损|暂停|限产|暴跌|承压|下跌|收紧|暴雷|压力加大/
-  const positive =
-    /增持|涨停|放量上涨|上调|预增|回购|中标|签署|增长|支持政策|降准|突破|减税|投产|超预期|走强|获批|新高|量产/
-  const major = /降准|降息|加息|重大|立案|制裁|违约|预增|预亏|支持政策|大额|涨停|跌停|超预期|紧急/
-  const good = positive.test(news.title),
-    bad = negative.test(news.title)
-  return {
-    ...news,
-    direction:
-      good === bad || /否认|传闻|辟谣|未确认|不实|不会|未能|取消|澄清|无计划/.test(news.title)
-        ? 'neutral'
-        : good
-          ? 'good'
-          : 'bad',
-    major: !!news.important || major.test(news.title),
-  }
-}
-export function deduplicate(rows: News[]): Flash[] {
-  const seen = new Map<string, Flash>()
-  for (const row of [...rows].sort((a, b) => b.time.localeCompare(a.time))) {
-    const key = row.time.slice(0, 10) + row.title.replace(/[\s，。！!]/g, '')
-    const latest = seen.get(key)
-    if (!latest) seen.set(key, classify(row))
-    else if (row.important) latest.major = true
-  }
-  return [...seen.values()]
-}
 export function latest(s: Stock): Quote {
   const b = s.bars.at(-1)!
   if (s.quote && s.quote.time.slice(0, 10) >= b.date) return s.quote

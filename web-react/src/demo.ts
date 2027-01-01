@@ -47,9 +47,9 @@ const HEADLINES: [string, string][] = [
   ['14:27:08', '半导体设备板块午后持续走强，星瀚科技、云芯微电等多股放量上涨'],
   ['14:22:45', '部分光伏组件企业下调出货预期，行业短期库存压力加大'],
   ['14:18:09', '机器人产业链迎来新进展，启明智造签署大额供货协议'],
-  ['14:12:36', '新一轮成品油调价窗口将于本周开启，市场关注原材料价格变化'],
+  ['14:12:36', '凌峰通信否认减持传闻，公司称近期没有相关安排'],
   ['14:06:22', '星河光电披露业绩预增公告，光模块产品出货量同比增长'],
-  ['13:59:47', '消费电子产业链调研活动本周举行，多家企业将展示新品'],
+  ['13:59:47', '禾谷食品发布季度报告，营收增长，利润下滑'],
   ['13:45:12', '凌峰通信主要股东计划减持部分股份，拟于下月启动'],
   ['13:28:52', '新型储能示范项目完成并网测试，多地加快布局独立储能电站'],
   ['11:25:16', '生物医药企业联合技术交流会今日开幕'],
@@ -174,6 +174,7 @@ function openingNews(clock: string): News[] {
     title,
     source: '模拟快讯',
     time: SYNTHETIC_DAY + ' ' + stamp,
+    receivedAt: SYNTHETIC_DAY + ' ' + (stamp < '14:32:00' ? '14:32:00' : stamp),
   }))
   news.push({
     id: 'previous',
@@ -181,6 +182,7 @@ function openingNews(clock: string): News[] {
     source: '模拟快讯',
     important: true,
     time: HISTORY[0]![HISTORY_LENGTH - 1]!.date + ' 14:03:05',
+    receivedAt: SYNTHETIC_DAY + ' 14:32:00',
   })
   return news
 }
@@ -204,6 +206,7 @@ function sessionNews(day: number, tick: number): News[] {
     news.unshift({
       id: date + '-' + release,
       time: focus.time,
+      receivedAt: focus.time,
       title: `【模拟】${date} ${detail}`,
       source: '模拟快讯',
       important: release === CLOSE_TICK || Math.abs(focus.move) >= 4,

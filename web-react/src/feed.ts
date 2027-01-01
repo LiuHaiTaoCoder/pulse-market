@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { makeDemo } from './demo'
 import { nextSnapshotCheck } from './market'
+import { receiveNews } from './news-receipts'
 import type { Market } from './types'
 
 z.config({ jitless: true })
@@ -71,6 +72,7 @@ interface Feed {
   now: number
 }
 export function useFeed(): Feed & { refresh: () => void; advance: () => void; day: number } {
+  const receipts = useRef(new Map<string, string>())
   const [day, setDay] = useState(() => {
     try {
       const d = Number(localStorage.getItem('pulse.sim-day'))
@@ -109,6 +111,7 @@ export function useFeed(): Feed & { refresh: () => void; advance: () => void; da
       tick = 0
     const abort = new AbortController()
     function beginDemo() {
+      receipts.current.clear()
       try {
         const saved = Number(localStorage.getItem('pulse.sim-resume.' + day))
         if (Number.isInteger(saved) && saved > 0 && saved <= 336) tick = saved
@@ -137,6 +140,7 @@ export function useFeed(): Feed & { refresh: () => void; advance: () => void; da
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(40000)]),
         })
         const response: unknown = await res.json()
+        const receivedAt = Date.now()
         const frame = FRAME.safeParse(response)
         if (frame.success) {
           requestId = frame.data.requestId
@@ -149,6 +153,8 @@ export function useFeed(): Feed & { refresh: () => void; advance: () => void; da
           beginDemo()
           return
         }
+        if (market.mode === 'live') market.news = receiveNews(market.news, receipts.current, receivedAt)
+        else receipts.current.clear()
         set({ market, loading: false, failure: '', requestId: '', now: Date.now() })
         if (market.mode === 'archive') return
       } catch {

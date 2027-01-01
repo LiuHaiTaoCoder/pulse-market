@@ -10,8 +10,12 @@ import { DAILY_ZH } from './daily-zh'
 import { BROKER_ZH } from './broker-zh'
 import { FAVORITES_ZH } from './favorites-zh'
 import { ALERT_HISTORY_ZH } from './alert-history-zh'
+import { FUNDS_ZH } from './funds-zh'
 
 const ZH = {
+  funds: FUNDS_ZH,
+  fundsUnavailable: '基金观察仅在模拟行情中开放',
+  returnHome: '返回首页',
   broker: BROKER_ZH,
   favorites: FAVORITES_ZH,
   alertHistory: ALERT_HISTORY_ZH,
@@ -130,11 +134,32 @@ const ZH = {
     good: '利好',
     bad: '利空',
     neutral: '中性',
+    pending: '待核实',
     more: '查看全部快讯',
     empty: '暂无匹配快讯',
     filter: '搜索快讯内容',
     method:
-      '重要性按来源标记和关键词判断，方向按标题或摘要中的词语初筛，正负冲突归为中性。仅供核对，实际影响因标的而异。',
+      '来源标为重要，或原文出现重要关键词，就会标为重要。利好和利空只看快讯里的用词。遇到传闻、否定或两种方向同时出现，先标为待核实。没有方向词则标为中性。请对照原始公告核实。',
+    evidence: '判断依据',
+    sourceTitle: '原始来源',
+    received: '收到时间',
+    noReceipt: '未记录',
+    timestamps: '均为北京时间。收到时间按本页首次收到这条快讯的时间记录，重新打开页面会重新计时。',
+    demoTimes: '均为模拟的北京时间。收到时间是这条消息首次出现在模拟行情中的时间。',
+    clockMismatch: '收到时间早于发布时间，请核对本机时钟与来源时间。',
+    marked: '来源标为重要',
+    sourceFlag: '{{sources}} 将这条快讯标为重要。',
+    many: '{{n}} 条原始快讯',
+    ordinaryReason: '来源未标为重要，也没有命中重要关键词。',
+    neutralReason: '没有发现明确的方向词。',
+    pendingReason: '先核实原文和公告，暂不判断利好或利空。',
+    conflict: '同时有正面和负面说法，暂不判断方向。',
+    positive: '正面用词',
+    negative: '负面用词',
+    importance: '重要关键词',
+    rumor: '传闻用词',
+    negation: '否定用词',
+    note: '标签只反映快讯用词，不能说明股价会怎么走。',
     source: '来源',
     clock: '发布时间',
     headline: '快讯内容',

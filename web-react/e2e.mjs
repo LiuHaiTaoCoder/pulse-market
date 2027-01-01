@@ -8,6 +8,7 @@ import { verifyBroker } from './broker-flow.mjs'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { verifyFavorites, verifyAlertHistory } from './watch-flows.mjs'
+import { verifyDemoNews, verifyFunds, verifyLiveNews } from './p2-flows.mjs'
 
 const api = fileURLToPath(new URL('../api-python/', import.meta.url))
 const python =
@@ -226,14 +227,14 @@ try {
       for (const [nav, locator] of [
         ['个股研究', '.explanations'],
         ['模拟投资', '.account'],
+        ['基金观察', '.fund-watch'],
         ['历史回放', '.replay-grid'],
         ['因子监控', 'table'],
         ['盘后选股', '.validation'],
         ['每日复盘', '.pick'],
         ['快讯中心', '.full-news'],
       ]) {
-        if (nav === '因子监控' || nav === '快讯中心')
-          await page.goto(url + (nav === '因子监控' ? '#factors' : '#news'))
+        if (nav === '因子监控') await page.goto(url + '#factors')
         else await button(page, nav).click()
         await page.locator(locator).first().waitFor()
         await shot(page, 'small-' + nav)
@@ -743,10 +744,20 @@ try {
   await optIn.getByText(/已核对 2 只，另有 1 只待核对/).waitFor()
   await optIn.context().close()
   await verifyBroker({ setup, url, button, shot })
+  await verifyLiveNews({ setup, url, stock: a, button })
+  await verifyDemoNews({ setup, url, button, shot })
+  await verifyFunds({ setup, url, button, shot })
   const local = await setup(1200, 800)
   await local.context().setOffline(true)
   await local.goto(new URL('./dist/demo.html', import.meta.url).href)
   await local.getByText('模拟行情').waitFor()
+  await button(local, '快讯中心').click()
+  await button(local, '待核实').click()
+  await local.locator('.flash').filter({ hasText: '否认减持传闻' }).click()
+  await local.locator('.news-detail mark').first().waitFor()
+  await local.keyboard.press('Escape')
+  await button(local, '基金观察').click()
+  await local.locator('.fund-chart').waitFor()
   await button(local, '盘后选股').click()
   await local.getByText('本地逻辑回归').waitFor()
   await button(local, '查看选股验证').click()

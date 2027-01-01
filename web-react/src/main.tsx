@@ -15,12 +15,14 @@ import {
   Wallet,
   BookOpen,
   ChartCandlestick,
+  ChartPie,
 } from 'lucide-react'
 import { useFeed } from './feed'
 import { t } from './i18n'
 import { Watchlist } from './Watchlist'
 import { StockChart } from './StockChart'
 import { NewsFeed } from './NewsFeed'
+import { FundWatch } from './FundWatch'
 import { FactorSummary, FactorTable, Settings } from './Factors'
 import { Reports } from './Reports'
 import { DailyRecords } from './DailyRecords'
@@ -53,6 +55,7 @@ const ROUTES = [
   'news',
   'replay',
   'paper',
+  'funds',
   'tracking',
 ]
 function readPage() {
@@ -147,7 +150,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
     select(value)
     navigate(route)
   }
-  const items = deduplicate(market.news)
+  const items = useMemo(() => deduplicate(market.news), [market.news])
   const time = stocks
     .map((s) => latest(s).time)
     .sort()
@@ -177,6 +180,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
     [route, ChartCandlestick, professional ? 'nav.0' : 'guide.study'],
     ['picks', ScanLine, 'nav.2'],
     ['paper', Wallet, 'guide.practice'],
+    ['funds', ChartPie, 'funds.title'],
     ['replay', History, 'guide.replay'],
     ['review', BookOpenCheck, 'nav.3'],
   ] as const
@@ -185,17 +189,35 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
       <div className="topbar">
         <div className="container top-inner desktop-nav">
           <Brand />
-          <nav>
-            {links.map(([id, Icon, key]) => (
+          <nav className={demo ? 'with-funds' : undefined}>
+            {links
+              .filter(([id]) => demo || id !== 'funds')
+              .map(([id, Icon, key]) => (
+                <button
+                  key={id}
+                  aria-current={id === page || (id === 'picks' && page === 'tracking') ? 'page' : undefined}
+                  onClick={() => navigate(id)}
+                >
+                  <Icon size={17} strokeWidth={1.9} />
+                  {t(key)}
+                </button>
+              ))}
+            {!demo && (
               <button
-                key={id}
-                aria-current={id === page || (id === 'picks' && page === 'tracking') ? 'page' : undefined}
-                onClick={() => navigate(id)}
+                className="mobile-link"
+                aria-current={page === 'factors' || page === 'alerts' ? 'page' : undefined}
+                onClick={() => navigate('factors')}
               >
-                <Icon size={17} strokeWidth={1.9} />
-                {t(key)}
+                {t('nav.1')}
               </button>
-            ))}
+            )}
+            <button
+              className="mobile-link"
+              aria-current={page === 'news' ? 'page' : undefined}
+              onClick={() => navigate('news')}
+            >
+              {t('nav.4')}
+            </button>
           </nav>
           <div className="status">
             <span className={'mode ' + (demo || paused === stocks.length ? 'demo' : '')}>
@@ -268,6 +290,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
         {page === 'home' && <PaperNotice stocks={stocks} {...paperProps} open={() => navigate('paper')} />}
         {page === 'home' && (
           <Home
+            demo={demo}
             stocks={stocks}
             news={items}
             now={monitoring}
@@ -310,7 +333,7 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
                 more={() => navigate('factors')}
               />
             </div>
-            <NewsFeed items={items} today={today} more={() => navigate('news')} />
+            <NewsFeed items={items} demo={demo} today={today} more={() => navigate('news')} />
           </div>
         )}
         {(page === 'factors' || page === 'alerts') && (
@@ -364,7 +387,20 @@ function Desk({ market, now, page, loading, failed, refresh, advance, day }: Des
             />
           )
         )}
-        {page === 'news' && <NewsFeed items={items} today={today} />}
+        {page === 'news' && <NewsFeed items={items} demo={demo} today={today} />}
+        {page === 'funds' &&
+          (demo ? (
+            <FundWatch stocks={market.stocks} day={day} advance={advance} />
+          ) : (
+            <section className="panel">
+              <header className="panel-head">
+                <h2>{t('fundsUnavailable')}</h2>
+                <button className="btn" onClick={() => navigate('home')}>
+                  {t('returnHome')}
+                </button>
+              </header>
+            </section>
+          ))}
         {page === 'paper' && (
           <PaperDesk
             stocks={stocks}

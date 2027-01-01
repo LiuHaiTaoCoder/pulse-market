@@ -36,6 +36,7 @@ import { Modal } from './Modal'
 import type { Stock } from './types'
 
 interface HomeProps {
+  demo: boolean
   stocks: Stock[]
   news: Flash[]
   now: number
@@ -412,7 +413,7 @@ export function Home(props: HomeProps) {
       <Brief stocks={stocks} now={now} thresholds={props.thresholds} />
       <Lesson />
       <WatchTable {...props} />
-      <NewsFeed items={news} today={time.slice(0, 10)} more={() => page('news')} />
+      <NewsFeed items={news} demo={props.demo} today={time.slice(0, 10)} more={() => page('news')} />
     </div>
   )
 }
