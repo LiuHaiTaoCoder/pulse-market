@@ -11,7 +11,7 @@ import {
 import type { RecordFeed } from './use-daily-records'
 import { rankStocks, type RankingResult, type RankingRow } from './ranking'
 import { strongest } from './insights'
-import { type Flash, COLOR, CHANGE, pct, fmt } from './market'
+import { type Flash, COLOR, CHANGE, pct, fmt, newsKey } from './market'
 import type { Stock } from './types'
 import { Modal } from './Modal'
 import { StockChart } from './StockChart'
@@ -351,7 +351,7 @@ function Review({ stocks, news, choose, ranking, date, previous, demo, novice }:
         </header>
         {headlines.length ? (
           headlines.map((n) => (
-            <p key={n.id} className="hint">
+            <p key={newsKey(n)} className="hint">
               {n.time.slice(11)}　{n.title}
             </p>
           ))

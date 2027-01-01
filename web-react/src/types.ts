@@ -22,6 +22,7 @@ export interface Stock {
 export interface News {
   id: string
   time: string
+  receivedAt?: string
   title: string
   source: string
   important?: boolean

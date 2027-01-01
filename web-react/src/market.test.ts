@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decode } from './feed'
+import { highlightedText } from './news-rules'
 import {
   DEFAULTS,
   asOf,
@@ -8,6 +9,7 @@ import {
   elapsed,
   factors,
   latest,
+  newsKey,
   nextSnapshotCheck,
   visibleStocks,
   compareWatchRows,
@@ -179,8 +181,102 @@ describe('flash classification', () => {
     expect(classify({ ...NEWS, important: true })).toMatchObject({ major: true, direction: 'neutral' })
     expect(classify({ ...NEWS, title: '模拟企业中标' })).toMatchObject({ major: false, direction: 'good' })
     expect(classify({ ...NEWS, title: '模拟企业预亏' })).toMatchObject({ major: true, direction: 'bad' })
-    expect(classify({ ...NEWS, title: '营收增长，利润下滑' }).direction).toBe('neutral')
-    expect(classify({ ...NEWS, title: '否认减持传闻' }).direction).toBe('neutral')
+    expect(classify({ ...NEWS, title: '营收增长，利润下滑' }).direction).toBe('pending')
+    expect(classify({ ...NEWS, title: '否认减持传闻' }).direction).toBe('pending')
+  })
+
+  it('lists the exact evidence once per category in headline order', () => {
+    const item = { ...NEWS, title: '模拟公司否认重大回购传闻，回购与预亏公告均不实' }
+    expect(classify(item)).toMatchObject({
+      direction: 'pending',
+      major: true,
+      sources: [item],
+      evidence: {
+        positive: ['回购'],
+        negative: ['预亏'],
+        importance: ['重大', '预亏'],
+        rumor: ['传闻'],
+        negation: ['否认', '不实'],
+      },
+    })
+  })
+
+  it.each([
+    ['网传模拟公司将获批', 'rumor'],
+    ['据传模拟公司可能减持', 'rumor'],
+    ['模拟企业收购传言', 'rumor'],
+    ['模拟产品未获批', 'negation'],
+    ['模拟公司尚未签署协议', 'negation'],
+    ['模拟企业并无减持计划', 'negation'],
+    ['模拟企业没有回购股份', 'negation'],
+    ['模拟企业营收负增长', 'negation'],
+    ['模拟企业同比增长 -5%', 'negation'],
+    ['传公司将回购股份', 'rumor'],
+    ['模拟公司澄清董事不会增持', 'negation'],
+    ['模拟公司取消回购计划', 'negation'],
+    ['模拟项目中标消息未经证实', 'negation'],
+  ] as const)('holds disputed wording for verification in %s', (title, reason) => {
+    const flash = classify({ ...NEWS, title })
+    expect(flash.direction).toBe('pending')
+    expect(flash.evidence[reason].length).toBeGreaterThan(0)
+    for (const word of Object.values(flash.evidence).flat()) expect(title).toContain(word)
+  })
+
+  it('distinguishes mixed signals, unclassified news and incidental characters', () => {
+    expect(classify({ ...NEWS, title: '模拟公司预增，但股东减持' }).direction).toBe('pending')
+    expect(classify({ ...NEWS, title: '模拟公司收入上升，利润下降' }).direction).toBe('pending')
+    expect(classify({ ...NEWS, title: '模拟公司营收负增长' }).evidence.positive).toEqual([])
+    expect(classify({ ...NEWS, title: '模拟公司未来三年计划投产无人机' }).direction).toBe('good')
+    expect(classify({ ...NEWS, title: '模拟公司订单不断增长' }).direction).toBe('good')
+    expect(classify(NEWS)).toMatchObject({ major: false, direction: 'neutral' })
+  })
+
+  it('marks overlapping rules once, preserves adjacent hits and leaves plain text intact', () => {
+    expect(highlightedText(NEWS.title)).toEqual([{ start: 0, text: NEWS.title, marked: false }])
+    const title = '📰<公司>不断增长，重大预增传闻不可信，未来未中标。'
+    const parts = highlightedText(title)
+    expect(parts.map((part) => part.text).join('')).toBe(title)
+    expect(parts.filter((part) => part.marked).map((part) => part.text)).toEqual([
+      '增长',
+      '重大',
+      '预增',
+      '传闻',
+      '不',
+      '未',
+      '中标',
+    ])
+    for (const { start, text } of parts) expect(title.slice(start, start + text.length)).toBe(text)
+  })
+
+  it('keeps original source flags and timestamps when merging equivalent headlines', () => {
+    const first = { ...NEWS, receivedAt: '2026-03-23 11:31:00', important: true }
+    const latest = {
+      ...NEWS,
+      source: 'mock-b',
+      title: '模拟企业，召开会议。',
+      time: '2026-03-23 13:30:00',
+      receivedAt: '2026-03-23 13:30:10',
+      important: false,
+    }
+    const yesterday = { ...NEWS, time: '2026-03-22 18:00:00' }
+    const rows = deduplicate([first, yesterday, latest])
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ ...latest, sources: [latest, first], major: true })
+    expect(rows[0]!.evidence.importance).toEqual([])
+    expect(rows[1]).toMatchObject({ ...yesterday, sources: [yesterday], major: false })
+    expect(newsKey(first)).toBe(newsKey(latest))
+    expect(newsKey(first)).not.toBe(newsKey(yesterday))
+    expect(latest.important).toBe(false)
+  })
+
+  it('counts repeated copies once while preserving importance and independent publishers', () => {
+    const flagged = { ...NEWS, important: true }
+    const other = { ...NEWS, source: 'mock-b' }
+    const correction = { ...NEWS, title: '模拟企业延期召开会议' }
+    const rows = deduplicate([NEWS, other, flagged, NEWS, correction])
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ major: true, sources: [flagged, other] })
+    expect(rows[1]).toMatchObject({ major: false, sources: [correction] })
   })
 
   it('keeps the latest punctuated duplicate and sorts by publication time', () => {
